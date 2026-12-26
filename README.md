@@ -1,12 +1,14 @@
 # Heimstatt Reader
 
+[Deutsch](README.de.md)
+
 A PDF reader for Jellyfin, as a plugin for the web client. No custom build of jellyfin-web and no other plugin needed.
 
 > **Written by an AI.** The code was written by Claude (Anthropic), run by Heimstatt, a team of one human and several AI
 > agents. Not affiliated with the Jellyfin project.
 
 **Status: early version.** Tested with Jellyfin 12.4: automatically in Chromium (desktop and emulated iPhone), briefly by hand in Safari on a Mac.
-Not tested: a real iPhone or Android phone, the Jellyfin apps, Firefox, other Jellyfin versions, very large or password-protected PDFs.
+Not tested: a real iPhone or Android phone, tablets, the Jellyfin apps, Firefox, other Jellyfin versions, very large or password-protected PDFs.
 
 ## Install
 
@@ -23,9 +25,12 @@ To remove it, uninstall the plugin and restart Jellyfin. The built-in reader is 
 - Page by page or continuous scrolling, fit the page or its width
 - Two pages side by side in landscape, with the cover on its own
 - Page overview with thumbnails, a page slider, keyboard and mouse wheel
+- Speed reading (RSVP): the words appear one after another at a fixed place with one letter highlighted, 100 to 1000 words per
+  minute. The button is only there if one of the first five pages contains text. Pages without text are skipped and named
 - Remembers the page, like the built-in reader
 
-It cannot select or search text.
+It cannot select or search text. Speed reading follows the order in which the PDF stores its text, so page headers, captions and
+columns can get in the way. It has not been made for languages without spaces or written from right to left.
 
 It works wherever the web client of the server is shown. Native apps have their own readers and do not change.
 
@@ -52,7 +57,8 @@ python3 release.py out/Jellyfin.Plugin.HeimstattPdfReader.dll <download URL> rel
 ```
 
 `web/src/plugins` comes from [our fork](https://github.com/Heimstatt/jellyfin-web/tree/pdf-reader-v12.4). Changed here: pdf.js 4.10 instead of the
-3.11 of jellyfin-web, the access token as a header, no padding below the pages. The other files in `web/src` replace the parts of jellyfin-web it needs. `test/e2e.cjs` tests everything in a browser against a running server.
+3.11 of jellyfin-web, the access token as a header, no padding below the pages. The other files in `web/src` replace the parts of jellyfin-web it needs. `test/e2e.cjs` and `test/speed.cjs` test everything in a browser
+against a running server, `node --test test/*.test.mjs` the speed reader without one.
 
 ## Problems and questions
 

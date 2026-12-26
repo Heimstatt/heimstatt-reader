@@ -15,6 +15,7 @@ import { renderComponent } from '../../utils/reactUtils';
 import PdfDetailRenderer from './detailRenderer';
 import PdfGestures from './gestures';
 import PdfOsd, { PdfOsdState } from './PdfOsd';
+import PdfSpeedReader, { DEFAULT_WPM, hasText, validWpm } from './speedReader';
 import PdfThumbnails from './thumbnails';
 
 import 'material-design-icons-iconfont';
@@ -29,7 +30,8 @@ const SPREADS = ['auto', 'single', 'double'];
 const DEFAULT_SETTINGS = {
     mode: MODES[0],
     fit: FITS[0],
-    spread: SPREADS[0]
+    spread: SPREADS[0],
+    wpm: DEFAULT_WPM
 };
 
 // pdf.js renders one page ahead, these pages around the visible ones are rendered as well
@@ -65,7 +67,8 @@ function loadSettings() {
     return {
         mode: MODES.includes(settings.mode) ? settings.mode : DEFAULT_SETTINGS.mode,
         fit: FITS.includes(settings.fit) ? settings.fit : DEFAULT_SETTINGS.fit,
-        spread: SPREADS.includes(settings.spread) ? settings.spread : DEFAULT_SETTINGS.spread
+        spread: SPREADS.includes(settings.spread) ? settings.spread : DEFAULT_SETTINGS.spread,
+        wpm: validWpm(settings.wpm)
     };
 }
 
@@ -102,6 +105,8 @@ export class PdfPlayer {
         this.goToPage = this.goToPage.bind(this);
         this.openThumbnails = this.openThumbnails.bind(this);
         this.closeThumbnails = this.closeThumbnails.bind(this);
+        this.openSpeedReader = this.openSpeedReader.bind(this);
+        this.closeSpeedReader = this.closeSpeedReader.bind(this);
         this.toggleFullscreen = this.toggleFullscreen.bind(this);
         this.next = this.next.bind(this);
         this.previous = this.previous.bind(this);
@@ -115,7 +120,7 @@ export class PdfPlayer {
         this.settings = loadSettings();
         this.fitScale = 0;
         this.visibleRange = null;
-        this.osdState = new PdfOsdState({ ...this.settings, page: 1, pageCount: 0 });
+        this.osdState = new PdfOsdState({ ...this.settings, page: 1, pageCount: 0, hasText: false });
 
         screenSaverManager.block();
         loading.show();
@@ -166,6 +171,8 @@ export class PdfPlayer {
         this.detailRenderer = null;
         this.thumbnails?.destroy();
         this.thumbnails = null;
+        this.speedReader?.destroy();
+        this.speedReader = null;
 
         if (this.container) {
             this.container.removeEventListener('scroll', this.onScroll);
@@ -227,6 +234,11 @@ export class PdfPlayer {
                 e.preventDefault();
                 this.closeThumbnails();
             }
+            return;
+        }
+
+        if (this.speedReader?.isOpen()) {
+            this.speedReader.onKey(e, keyboardnavigation.getKeyName(e));
             return;
         }
 
@@ -348,6 +360,7 @@ export class PdfPlayer {
             onToggleFit: this.toggleFit,
             onToggleSpread: this.toggleSpread,
             onOpenThumbnails: this.openThumbnails,
+            onOpenSpeedReader: this.openSpeedReader,
             onSeek: this.goToPage
         }, elem.querySelector('.pdfPlayerOsd'));
 
@@ -413,6 +426,8 @@ export class PdfPlayer {
                         this.closeThumbnails();
                         this.goToPage(pageNumber);
                     });
+
+                    this.setUpSpeedReader(elem.querySelector('.pdfPlayerSpeed'), book);
 
                     this.pdfViewer.setDocument(book);
                     this.linkService.setDocument(book);
@@ -665,6 +680,39 @@ export class PdfPlayer {
 
     closeThumbnails() {
         this.thumbnails?.close();
+        this.container?.focus({ preventScroll: true });
+    }
+
+    /** Speed reading needs text, scanned documents often have none. The button only appears if there is some. */
+    setUpSpeedReader(elem, book) {
+        hasText(book).then(result => {
+            if (!result || this.cancellationToken || this.book !== book) return;
+
+            this.speedReader = new PdfSpeedReader(elem, book, {
+                wpm: this.settings.wpm,
+                onPage: this.goToPage,
+                onWpm: wpm => {
+                    this.settings.wpm = wpm;
+                    this.saveSettings();
+                },
+                onClose: this.closeSpeedReader
+            });
+            this.osdState.update({ hasText: true });
+        }).catch(err => console.warn('[PdfPlayer] failed to look for text', err));
+    }
+
+    openSpeedReader() {
+        if (!this.loaded || !this.speedReader) return;
+
+        this.osdRef?.current?.hide();
+        const page = this.pdfViewer.currentPageNumber;
+        // with two pages side by side the current page is the left one
+        const last = this.useSpread() ? this.visibleRange?.last ?? page : page;
+        this.speedReader.open(page, Math.max(page, last));
+    }
+
+    closeSpeedReader() {
+        this.speedReader?.close();
         this.container?.focus({ preventScroll: true });
     }
 

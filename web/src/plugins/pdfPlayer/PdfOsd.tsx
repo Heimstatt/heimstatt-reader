@@ -11,6 +11,7 @@ export interface PdfOsdSnapshot {
     spread: string;
     page: number;
     pageCount: number;
+    hasText: boolean;
 }
 
 /** State the player shares with the controls, the player updates it and the controls render it. */
@@ -124,6 +125,7 @@ interface PdfOsdProps {
     onToggleFit: () => void;
     onToggleSpread: () => void;
     onOpenThumbnails: () => void;
+    onOpenSpeedReader: () => void;
     onSeek: (page: number) => void;
 }
 
@@ -140,9 +142,10 @@ const PdfOsd: FC<PdfOsdProps> = ({
     onToggleFit,
     onToggleSpread,
     onOpenThumbnails,
+    onOpenSpeedReader,
     onSeek
 }) => {
-    const { mode, fit, spread, page, pageCount } = useSyncExternalStore(state.subscribe, state.getSnapshot);
+    const { mode, fit, spread, page, pageCount, hasText } = useSyncExternalStore(state.subscribe, state.getSnapshot);
 
     const headerControls = (
         <>
@@ -151,6 +154,13 @@ const PdfOsd: FC<PdfOsdProps> = ({
                 icon='apps'
                 title={globalize.translate('PdfReaderPageOverview')}
             />
+            {hasText && (
+                <IconButton
+                    onClick={onOpenSpeedReader}
+                    icon='speed'
+                    title={globalize.translate('PdfReaderSpeed')}
+                />
+            )}
             <IconButton
                 onClick={onToggleMode}
                 icon={MODE_BUTTONS[mode].icon}

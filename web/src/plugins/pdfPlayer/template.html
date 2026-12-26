@@ -13,3 +13,36 @@
     </div>
     <div class="pdfPlayerThumbnailGrid"></div>
 </div>
+
+<div class="pdfPlayerSpeed hide" tabindex="-1">
+    <div class="pdfPlayerSpeedHeader">
+        <div class="pdfPlayerSpeedTitle">${PdfReaderSpeed}</div>
+        <span class="pdfPlayerSpeedPage"></span>
+        <button is="paper-icon-button-light" type="button" class="autoSize pdfPlayerSpeedClose" title="${ButtonClose}">
+            <span class="material-icons close" aria-hidden="true"></span>
+        </button>
+    </div>
+    <div class="pdfPlayerSpeedStage">
+        <div class="pdfPlayerSpeedWord"><span class="pdfPlayerSpeedLeft"></span><span class="pdfPlayerSpeedPivot"></span><span class="pdfPlayerSpeedRight"></span></div>
+        <div class="pdfPlayerSpeedNotice hide"></div>
+    </div>
+    <div class="pdfPlayerSpeedControls">
+        <button is="paper-icon-button-light" type="button" class="autoSize pdfPlayerSpeedBack" title="${PdfReaderSpeedBack}">
+            <span class="material-icons fast_rewind" aria-hidden="true"></span>
+        </button>
+        <button is="paper-icon-button-light" type="button" class="autoSize pdfPlayerSpeedPlay" title="${Play}">
+            <span class="material-icons play_arrow" aria-hidden="true"></span>
+        </button>
+        <button is="paper-icon-button-light" type="button" class="autoSize pdfPlayerSpeedForward" title="${PdfReaderSpeedForward}">
+            <span class="material-icons fast_forward" aria-hidden="true"></span>
+        </button>
+        <span class="pdfPlayerSpeedGap"></span>
+        <button is="paper-icon-button-light" type="button" class="autoSize pdfPlayerSpeedSlower" title="${PdfReaderSpeedSlower}">
+            <span class="material-icons remove" aria-hidden="true"></span>
+        </button>
+        <span class="pdfPlayerSpeedWpm"></span>
+        <button is="paper-icon-button-light" type="button" class="autoSize pdfPlayerSpeedFaster" title="${PdfReaderSpeedFaster}">
+            <span class="material-icons add" aria-hidden="true"></span>
+        </button>
+    </div>
+</div>

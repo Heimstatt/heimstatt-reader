@@ -8,7 +8,19 @@ export default {
         PdfReaderPageOverview: 'Page overview',
         PdfReaderSpreadAuto: 'Two pages in landscape',
         PdfReaderSpreadDouble: 'Two pages',
-        PdfReaderSpreadSingle: 'Single page'
+        PdfReaderSpreadSingle: 'Single page',
+        PdfReaderSpeed: 'Speed reading',
+        PdfReaderSpeedBack: 'Back one sentence',
+        PdfReaderSpeedEnd: 'End of the document',
+        PdfReaderSpeedFailed: 'The text of page {0} could not be read',
+        PdfReaderSpeedFaster: 'Faster',
+        PdfReaderSpeedForward: 'Forward one sentence',
+        PdfReaderSpeedNoText: 'Page {0} without text',
+        PdfReaderSpeedNoTextRange: 'Pages {0} to {1} without text',
+        PdfReaderSpeedSearching: 'Looking for text on page {0}',
+        PdfReaderSpeedSlower: 'Slower',
+        PdfReaderSpeedStart: 'Start of the document',
+        PdfReaderSpeedWpm: '{0} words/min'
     },
     de: {
         PdfReaderContinuousScroll: 'Fortlaufend scrollen',
@@ -19,6 +31,18 @@ export default {
         PdfReaderPageOverview: 'Seitenübersicht',
         PdfReaderSpreadAuto: 'Zwei Seiten im Querformat',
         PdfReaderSpreadDouble: 'Zwei Seiten',
-        PdfReaderSpreadSingle: 'Einzelne Seite'
+        PdfReaderSpreadSingle: 'Einzelne Seite',
+        PdfReaderSpeed: 'Schnelllesen',
+        PdfReaderSpeedBack: 'Einen Satz zurück',
+        PdfReaderSpeedEnd: 'Ende des Dokuments',
+        PdfReaderSpeedFailed: 'Der Text von Seite {0} ließ sich nicht lesen',
+        PdfReaderSpeedFaster: 'Schneller',
+        PdfReaderSpeedForward: 'Einen Satz vor',
+        PdfReaderSpeedNoText: 'Seite {0} ohne Text',
+        PdfReaderSpeedNoTextRange: 'Seiten {0} bis {1} ohne Text',
+        PdfReaderSpeedSearching: 'Suche Text auf Seite {0}',
+        PdfReaderSpeedSlower: 'Langsamer',
+        PdfReaderSpeedStart: 'Anfang des Dokuments',
+        PdfReaderSpeedWpm: '{0} Wörter/min'
     }
 };

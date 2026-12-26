@@ -188,6 +188,132 @@
         font-size: 0.9em;
     }
 
+    .pdfPlayerSpeed {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 1003;
+        display: flex;
+        flex-direction: column;
+        color: #fff;
+        background: #141414;
+        outline: none;
+
+        &.hide {
+            display: none;
+        }
+
+        button {
+            color: inherit;
+        }
+    }
+
+    .pdfPlayerSpeedHeader {
+        display: flex;
+        align-items: center;
+        flex-shrink: 0;
+        padding: max(0.25em, env(safe-area-inset-top)) max(0.5em, env(safe-area-inset-right)) 0.25em max(1em, env(safe-area-inset-left));
+    }
+
+    .pdfPlayerSpeedTitle {
+        flex-grow: 1;
+        font-size: 1.2em;
+    }
+
+    .pdfPlayerSpeedPage,
+    .pdfPlayerSpeedWpm {
+        text-align: center;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .pdfPlayerSpeedPage {
+        margin-right: 0.5em;
+    }
+
+    .pdfPlayerSpeedWpm {
+        min-width: 6em;
+    }
+
+    .pdfPlayerSpeedStage {
+        flex-grow: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 0;
+        cursor: pointer;
+        touch-action: manipulation;
+    }
+
+    // the highlighted letter stays at the same place, the rest of the word grows to both sides
+    .pdfPlayerSpeedWord {
+        position: relative;
+        width: 100%;
+        --speed-font: clamp(2rem, 9vw, 4.5rem);
+        height: calc(2 * var(--speed-font));
+        line-height: calc(2 * var(--speed-font));
+        font-size: var(--speed-font);
+        white-space: pre;
+        border: solid #555;
+        border-width: 1px 0;
+
+        &.hide {
+            display: none;
+        }
+
+        // the line height stays the same if a long word gets a smaller font
+        span {
+            position: absolute;
+            top: 0;
+            line-height: inherit;
+        }
+
+        // marks above and below the letter
+        &::before,
+        &::after {
+            content: '';
+            position: absolute;
+            left: 38%;
+            height: 0.6rem;
+            border-left: 1px solid #555;
+        }
+
+        &::before {
+            top: 0;
+        }
+
+        &::after {
+            bottom: 0;
+        }
+    }
+
+    .pdfPlayerSpeedPivot {
+        left: 38%;
+        transform: translateX(-50%);
+        color: #ff6b5e;
+    }
+
+    .pdfPlayerSpeedNotice {
+        padding: 0 1em;
+        font-size: 1.3em;
+        text-align: center;
+        color: #bbb;
+    }
+
+    .pdfPlayerSpeedControls {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        padding: 0.5em max(0.5em, env(safe-area-inset-right)) max(1em, env(safe-area-inset-bottom)) max(0.5em, env(safe-area-inset-left));
+    }
+
+    .pdfPlayerSpeedGap {
+        width: 1.5em;
+    }
+
     .annotationLayer {
         position: absolute;
         top: 0;
