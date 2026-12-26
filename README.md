@@ -10,7 +10,7 @@ Not tested: a real iPhone or Android phone, the Jellyfin apps, Firefox, other Je
 
 ## Install
 
-1. In the Jellyfin dashboard, open the plugin repositories and add
+1. In the Jellyfin dashboard, open Plugins, then "Manage Repositories", and add a new repository with the URL
    `https://raw.githubusercontent.com/Heimstatt/heimstatt-reader/main/manifest.json`
 2. Install "Heimstatt Reader" from the catalogue and restart Jellyfin.
 3. Reload the web client and open a PDF from a library of the type "Books".
