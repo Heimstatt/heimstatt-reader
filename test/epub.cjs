@@ -1,7 +1,7 @@
 // Tests the EPUB reader against a running Jellyfin, books from make_epubs.py.
 // JF_URL, JF_USER, JF_PW_FILE, JF_EPUB, JF_FIXED, JF_RTL (item ids), SHOTS. Usage: node epub.cjs desktop|mobile
 // DIST: serve the web files from this directory instead of the installed plugin.
-const { chromium, devices } = require(process.env.PLAYWRIGHT || 'playwright');
+const { devices, [process.env.BROWSER || 'chromium']: browserType } = require(process.env.PLAYWRIGHT || 'playwright');
 const fs = require('fs');
 const path = require('path');
 const { JF_URL: J, JF_USER: USER, JF_EPUB, JF_FIXED, JF_RTL, SHOTS = '.', DIST } = process.env;
@@ -11,7 +11,7 @@ const results = [];
 const check = (name, ok, info = '') => { results.push(!!ok); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} ${info}`); };
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await browserType.launch();
   const context = await browser.newContext(mode === 'mobile' ? { ...devices['iPhone 13'], defaultBrowserType: undefined } : { viewport: { width: 1200, height: 800 } });
   await context.route(/example\.org/, route => route.fulfill({ body: 'outside', contentType: 'text/html' }));
   const page = await context.newPage();
@@ -52,7 +52,7 @@ const check = (name, ok, info = '') => { results.push(!!ok); console.log(`${ok ?
   };
   const open = async (id, fresh = true) => {
     if (fresh) await page.evaluate(i => ApiClient.markUnplayed(ApiClient.getCurrentUserId(), i), id);
-    await page.goto(`${J}/web/#/details?id=${id}`); await page.reload();
+    await page.goto(`${J}/web/?t=${Date.now()}#/details?id=${id}`);
     await page.locator('.page:not(.hide) .btnPlay:not(.hide), .page:not(.hide) .btnResume:not(.hide)').first().click();
   };
   const opened = async () => { await page.locator('#epubPlayer iframe').waitFor(); await page.frameLocator('#epubPlayer iframe').locator('html:not(.loading)').waitFor(); await settle(); };

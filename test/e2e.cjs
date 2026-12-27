@@ -1,7 +1,7 @@
 // End-to-end test against a running Jellyfin with the plugin installed.
 // JF_URL, JF_USER, JF_PW_FILE, JF_ITEM (a PDF with 30 pages, page 15 in landscape), SHOTS (directory)
 // Usage: node e2e.cjs desktop|mobile|builtin
-const { chromium, devices } = require(process.env.PLAYWRIGHT || 'playwright');
+const { devices, [process.env.BROWSER || 'chromium']: browserType } = require(process.env.PLAYWRIGHT || 'playwright');
 const fs = require('fs');
 const { JF_URL: J, JF_USER: USER = 'probe', JF_ITEM: ITEM, SHOTS = '.' } = process.env;
 const PW = fs.readFileSync(process.env.JF_PW_FILE, 'utf8').trim();
@@ -11,7 +11,7 @@ const log = []; // console of the page, shown if a step fails
 const check = (name, ok, info = '') => { results.push(ok); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} ${info}`); };
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await browserType.launch();
   const context = await browser.newContext(mode === 'mobile' ? { ...devices['iPhone 13'], defaultBrowserType: undefined } : { viewport: { width: 1200, height: 800 } });
   const page = await context.newPage();
   page.setDefaultTimeout(12000);

@@ -1,7 +1,7 @@
 // Tests the search against a running Jellyfin, documents from make_speed_pdfs.py.
 // JF_URL, JF_USER, JF_PW_FILE, JF_MIXED, JF_SCAN, JF_BROKEN (item ids), SHOTS. Usage: node search.cjs desktop|mobile
 // DIST: serve the web files from this directory instead of the installed plugin.
-const { chromium, devices } = require(process.env.PLAYWRIGHT || 'playwright');
+const { devices, [process.env.BROWSER || 'chromium']: browserType } = require(process.env.PLAYWRIGHT || 'playwright');
 const fs = require('fs');
 const path = require('path');
 const { JF_URL: J, JF_USER: USER, JF_MIXED, JF_SCAN, JF_BROKEN, SHOTS = '.', DIST } = process.env;
@@ -11,7 +11,7 @@ const results = [];
 const check = (name, ok, info = '') => { results.push(ok); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} ${info}`); };
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await browserType.launch();
   const context = await browser.newContext(mode === 'mobile' ? { ...devices['iPhone 13'], defaultBrowserType: undefined } : { viewport: { width: 1200, height: 800 } });
   const page = await context.newPage();
   page.setDefaultTimeout(12000);
@@ -48,7 +48,7 @@ const check = (name, ok, info = '') => { results.push(ok); console.log(`${ok ? '
   };
   const open = async id => {
     await page.evaluate(i => ApiClient.markUnplayed(ApiClient.getCurrentUserId(), i), id);
-    await page.goto(`${J}/web/#/details?id=${id}`); await page.reload();
+    await page.goto(`${J}/web/?t=${Date.now()}#/details?id=${id}`);
     await page.locator('.page:not(.hide) .btnPlay:not(.hide)').first().click();
     await page.locator('#pdfPlayer .page[data-page-number="1"] canvas').waitFor();
     await page.waitForTimeout(2800); // until the controls are hidden, a tap would hide them otherwise

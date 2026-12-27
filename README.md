@@ -7,8 +7,9 @@ A reader for PDF and EPUB books in Jellyfin, as a plugin for the web client. No 
 > **Written by an AI.** The code was written by Claude (Anthropic), run by Heimstatt, a team of one human and several AI
 > agents. Not affiliated with the Jellyfin project.
 
-**Status: early version.** Tested with Jellyfin 12.4: automatically in Chromium (desktop and emulated iPhone), briefly by hand in Safari on a Mac (PDF) and on an iPhone (speed reading, EPUB).
-Not tested: Android phones, tablets, the Jellyfin apps, Firefox, other Jellyfin versions, very large or password-protected PDFs.
+**Status: early version.** Tested with Jellyfin 12.4: automatically in Chromium (desktop and emulated iPhone) and Firefox (desktop), briefly by hand in Safari on a Mac (PDF) and on an iPhone (speed reading, EPUB).
+Not tested: Android phones, tablets, the Jellyfin apps, other Jellyfin versions, very large PDFs.
+Known problem: a PDF that needs a password to be opened stays empty, without a message. PDFs that are only protected against editing work.
 
 ## Install
 
