@@ -9,7 +9,7 @@ A reader for PDF and EPUB books in Jellyfin, as a plugin for the web client. No 
 
 **Status: early version.** Tested with Jellyfin 12.4: automatically in Chromium (desktop and emulated iPhone) and Firefox (desktop), briefly by hand in Safari on a Mac (PDF) and on an iPhone (speed reading, EPUB).
 Not tested: Android phones, tablets, the Jellyfin apps, other Jellyfin versions, very large PDFs.
-Known problem: a PDF that needs a password to be opened stays empty, without a message. PDFs that are only protected against editing work.
+A PDF that needs a password to be opened cannot be read, the reader says so. PDFs that are only protected against editing work.
 
 ## Install
 
@@ -82,7 +82,7 @@ python3 release.py out/Jellyfin.Plugin.HeimstattPdfReader.dll <download URL> rel
 ```
 
 `web/src/plugins` comes from [our fork](https://github.com/Heimstatt/jellyfin-web/tree/pdf-reader-v12.4). Changed here: pdf.js 4.10 instead of the
-3.11 of jellyfin-web, the access token as a header, no padding below the pages. The other files in `web/src` replace the parts of jellyfin-web it needs. The EPUB reader in `web/src/plugins/epubPlayer` was written for this plugin. `test/e2e.cjs`, `test/speed.cjs`, `test/search.cjs`, `test/limit.cjs` and `test/epub.cjs` test everything in a browser
+3.11 of jellyfin-web, the access token as a header, no padding below the pages. The other files in `web/src` replace the parts of jellyfin-web it needs. The EPUB reader in `web/src/plugins/epubPlayer` was written for this plugin. `test/e2e.cjs`, `test/speed.cjs`, `test/search.cjs`, `test/limit.cjs`, `test/failure.cjs` and `test/epub.cjs` test everything in a browser
 against a running server, `node --test test/*.test.mjs` the parts that work without one.
 
 ## Problems and questions

@@ -41,7 +41,8 @@ const check = (name, ok, info = '') => { results.push(ok); console.log(`${ok ? '
     await page.goto(`${J}/web/?t=${Date.now()}#/details?id=${id}`);
     await page.locator('.page:not(.hide) .btnPlay:not(.hide)').first().click();
     await page.locator('#pdfPlayer .page[data-page-number="1"] canvas').waitFor(); await page.evaluate(() => { window.textRequests = 0; });
-    await page.waitForTimeout(2800); // until the controls are hidden, a tap would hide them otherwise
+    // until the controls are hidden, a tap would hide them otherwise
+    await page.waitForFunction(() => document.querySelector('.bookOsdRow').style.opacity === '0'); await page.waitForTimeout(300);
   };
 
   await page.goto(`${J}/web/#/login`);

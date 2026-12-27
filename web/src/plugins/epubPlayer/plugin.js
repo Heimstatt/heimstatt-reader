@@ -12,6 +12,7 @@ import * as userSettings from '../../scripts/settings/userSettings';
 import Events from '../../utils/events.ts';
 import { renderComponent } from '../../utils/reactUtils';
 import { getTapAction } from '../pdfPlayer/gestures';
+import showMessage from '../pdfPlayer/message';
 import PdfSearch from '../pdfPlayer/search';
 import PdfSpeedReader, { DEFAULT_WPM, validWpm } from '../pdfPlayer/speedReader';
 import { itemsToText, textToWords } from '../pdfPlayer/speedText';
@@ -114,6 +115,7 @@ export class EpubPlayer {
         screenSaverManager.block();
         loading.show();
         this.createMediaElement(item);
+        this.bindEvents();
 
         const { session } = this;
         try {
@@ -123,6 +125,7 @@ export class EpubPlayer {
             if (!(err instanceof BookError || err instanceof ZipError)) {
                 console.error('[EpubPlayer] failed to load the book', err);
                 loading.hide();
+                showMessage(this.mediaElement, translate('EpubReaderFailed'));
                 throw err;
             }
             console.warn('[EpubPlayer] using the built-in reader:', err.message);
@@ -162,7 +165,6 @@ export class EpubPlayer {
         this.setUpContents();
         this.setUpSearch();
         this.setUpSpeedReader();
-        this.bindEvents();
         this.send({ type: 'settings', settings: this.frameSettings() });
 
         await this.showFirst();
@@ -547,7 +549,14 @@ export class EpubPlayer {
     }
 
     onWindowKeyDown(e) {
-        if (!this.loaded) return;
+        if (!this.loaded) {
+            // also closes the reader while it loads or shows that it could not
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                this.stop();
+            }
+            return;
+        }
         const key = keyboardnavigation.getKeyName(e);
         const overlay = this.isOverlayOpen();
 

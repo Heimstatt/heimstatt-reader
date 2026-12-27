@@ -9,7 +9,7 @@ Ein Reader für PDF- und EPUB-Bücher in Jellyfin, als Plugin für die Weboberfl
 
 **Stand: frühe Version.** Getestet mit Jellyfin 12.4: automatisch in Chromium (Desktop und nachgestelltes iPhone) und Firefox (Desktop), kurz von Hand in Safari auf einem Mac (PDF) und auf einem iPhone (Schnelllesen, EPUB).
 Nicht getestet: Android-Handys, Tablets, die Jellyfin-Apps, andere Jellyfin-Versionen, sehr große PDFs.
-Bekanntes Problem: Ein PDF, das schon zum Öffnen ein Passwort braucht, bleibt leer, ohne Meldung. PDFs, die nur gegen Bearbeiten geschützt sind, gehen.
+Ein PDF, das schon zum Öffnen ein Passwort braucht, lässt sich nicht lesen, der Reader sagt das. PDFs, die nur gegen Bearbeiten geschützt sind, gehen.
 
 ## Installieren
 

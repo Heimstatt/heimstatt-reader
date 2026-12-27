@@ -1,6 +1,7 @@
 export default {
     en: {
         EpubReaderChapter: 'Chapter {0}',
+        EpubReaderFailed: 'This book could not be opened.',
         EpubReaderNextChapter: 'Next chapter',
         EpubReaderOpen: 'Open',
         EpubReaderOpenLink: 'Open this page in a new tab?',
@@ -12,8 +13,10 @@ export default {
         PdfReaderSpeedNoTextRangeChapter: 'Chapters {0} to {1} without text',
         PdfReaderSpeedSearchingChapter: 'Looking for text in chapter {0}',
         PdfReaderContinuousScroll: 'Continuous scrolling',
+        PdfReaderFailed: 'This PDF could not be opened.',
         PdfReaderFitPage: 'Fit page',
         PdfReaderFitWidth: 'Fit width',
+        PdfReaderNeedsPassword: 'This PDF is protected with a password. The reader cannot open it.',
         PdfReaderPageByPage: 'Page by page',
         PdfReaderPageOf: '{0} / {1}',
         PdfReaderPageOverview: 'Page overview',
@@ -42,6 +45,7 @@ export default {
     },
     de: {
         EpubReaderChapter: 'Kapitel {0}',
+        EpubReaderFailed: 'Dieses Buch ließ sich nicht öffnen.',
         EpubReaderNextChapter: 'Nächstes Kapitel',
         EpubReaderOpen: 'Öffnen',
         EpubReaderOpenLink: 'Diese Seite in einem neuen Tab öffnen?',
@@ -53,8 +57,10 @@ export default {
         PdfReaderSpeedNoTextRangeChapter: 'Kapitel {0} bis {1} ohne Text',
         PdfReaderSpeedSearchingChapter: 'Suche Text in Kapitel {0}',
         PdfReaderContinuousScroll: 'Fortlaufend scrollen',
+        PdfReaderFailed: 'Dieses PDF ließ sich nicht öffnen.',
         PdfReaderFitPage: 'Ganze Seite',
         PdfReaderFitWidth: 'Seitenbreite',
+        PdfReaderNeedsPassword: 'Dieses PDF ist mit einem Passwort geschützt. Der Reader kann es nicht öffnen.',
         PdfReaderPageByPage: 'Seite für Seite',
         PdfReaderPageOf: '{0} / {1}',
         PdfReaderPageOverview: 'Seitenübersicht',

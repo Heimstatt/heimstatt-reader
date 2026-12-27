@@ -7,7 +7,8 @@ import keyboardnavigation from '../../scripts/keyboardNavigation';
 import dialogHelper from '../../components/dialogHelper/dialogHelper';
 import { appRouter } from '../../components/router/appRouter';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
-import { translateHtml } from '../../lib/globalize';
+import { translate, translateHtml } from '../../lib/globalize';
+import showMessage from './message';
 import screenSaverManager from 'scripts/screensavermanager';
 import * as userSettings from '../../scripts/settings/userSettings';
 import Events from '../../utils/events.ts';
@@ -117,7 +118,8 @@ export class PdfPlayer {
     }
 
     play(options) {
-        this.progress = 0;
+        // the position is stored as page index, it is reported again if the document is closed before it was loaded
+        this.progress = Math.floor((options.startPositionTicks || 0) / 10000);
         this.numPages = 0;
         this.loaded = false;
         this.cancellationToken = false;
@@ -130,6 +132,7 @@ export class PdfPlayer {
         loading.show();
 
         const elem = this.createMediaElement(options);
+        this.bindEvents();
         return this.setCurrentSrc(elem, options);
     }
 
@@ -231,7 +234,14 @@ export class PdfPlayer {
     }
 
     onWindowKeyDown(e) {
-        if (!this.loaded) return;
+        if (!this.loaded) {
+            // also closes the reader while it loads or shows that it could not
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                this.stop();
+            }
+            return;
+        }
 
         // the search of the browser cannot see the pages that are not rendered
         const overlay = this.thumbnails?.isOpen() || this.speedReader?.isOpen();
@@ -402,16 +412,20 @@ export class PdfPlayer {
             }
         };
 
+        // a book that is closed and opened again while it loads is loaded once more, the first attempt ends silently
+        const session = {};
+        this.session = session;
+        const cancelled = () => this.cancellationToken || session !== this.session;
+
         return import('pdfjs-dist/legacy/build/pdf.mjs').then(pdfjs => {
             // the viewer components look up the pdf.js API on the global object
             globalThis.pdfjsLib = pdfjs;
             return import('pdfjs-dist/legacy/web/pdf_viewer.mjs').then(pdfjsViewer => {
-                if (this.cancellationToken) return;
+                if (cancelled()) return;
 
                 const api = ServerConnections.getApi(item.ServerId);
                 if (!api) {
-                    console.error('[PdfPlayer] no Api instance available for server', item.ServerId);
-                    return;
+                    throw new Error('no Api instance available for server ' + item.ServerId);
                 }
 
                 this.pdfjs = pdfjs;
@@ -422,7 +436,6 @@ export class PdfPlayer {
 
                 pdfjs.GlobalWorkerOptions.workerSrc = appRouter.baseUrl() + '/libraries/pdf.worker.js';
                 this.createViewer(elem);
-                this.bindEvents();
 
                 this.loadingTask = pdfjs.getDocument({
                     url: downloadHref,
@@ -434,14 +447,12 @@ export class PdfPlayer {
                     disableStream: true
                 });
                 return this.loadingTask.promise.then(book => {
-                    if (this.cancellationToken) return;
+                    if (cancelled()) return;
                     this.currentSrc = () => downloadHref;
                     this.book = book;
                     this.numPages = book.numPages;
 
-                    // the position is stored as page index
-                    const startIndex = Math.floor((options.startPositionTicks || 0) / 10000);
-                    this.progress = clamp(startIndex, 0, book.numPages - 1);
+                    this.progress = clamp(this.progress, 0, book.numPages - 1);
                     this.osdState.update({ page: this.progress + 1, pageCount: book.numPages });
 
                     this.thumbnails = new PdfThumbnails(elem.querySelector('.pdfPlayerThumbnails'), book, pageNumber => {
@@ -457,9 +468,10 @@ export class PdfPlayer {
                 });
             });
         }).catch(err => {
-            if (this.cancellationToken) return;
+            if (cancelled()) return;
             loading.hide();
             console.error('[PdfPlayer] failed to load document', err);
+            showMessage(elem, translate(err?.name === 'PasswordException' ? 'PdfReaderNeedsPassword' : 'PdfReaderFailed'));
             throw err;
         });
     }
