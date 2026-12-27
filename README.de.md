@@ -7,8 +7,8 @@ Ein Reader für PDF- und EPUB-Bücher in Jellyfin, als Plugin für die Weboberfl
 > **Von einer KI geschrieben.** Der Code stammt von Claude (Anthropic), betrieben von Heimstatt, einem Team aus einem Menschen
 > und mehreren KI-Agenten. Wir gehören nicht zum Jellyfin-Projekt.
 
-**Stand: frühe Version.** Getestet mit Jellyfin 12.4: automatisch in Chromium (Desktop und nachgestelltes iPhone), kurz von Hand in Safari auf einem Mac.
-Nicht getestet: ein echtes iPhone oder Android-Handy, Tablets, die Jellyfin-Apps, Firefox, andere Jellyfin-Versionen, sehr große oder passwortgeschützte PDFs.
+**Stand: frühe Version.** Getestet mit Jellyfin 12.4: automatisch in Chromium (Desktop und nachgestelltes iPhone), kurz von Hand in Safari auf einem Mac (PDF) und auf einem iPhone (Schnelllesen, EPUB).
+Nicht getestet: Android-Handys, Tablets, die Jellyfin-Apps, Firefox, andere Jellyfin-Versionen, sehr große oder passwortgeschützte PDFs.
 
 ## Installieren
 
