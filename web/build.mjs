@@ -38,6 +38,20 @@ const empty = {
     }
 };
 
+// the code that runs inside of the frame of the EPUB reader, as a string
+const frame = {
+    name: 'frame',
+    setup({ onLoad, onResolve }) {
+        onResolve({ filter: /^frame-code$/ }, () => ({ path: 'frame-code', namespace: 'frame' }));
+        onLoad({ filter: /.*/, namespace: 'frame' }, async () => {
+            const { outputFiles } = await build({ ...common, entryPoints: [path.join(src, 'plugins/epubPlayer/frame.js')], format: 'iife', write: false });
+            const code = outputFiles[0].text;
+            if (/<\/script|<!--/i.test(code)) throw new Error('the code of the frame would end its script element');
+            return { contents: code, loader: 'text' };
+        });
+    }
+};
+
 await rm(out, { recursive: true, force: true });
 await mkdir(path.join(out, 'libraries'), { recursive: true });
 
@@ -58,8 +72,8 @@ await build({
     chunkNames: 'chunk-[hash]',
     jsx: 'automatic',
     nodePaths: [src],
-    loader: { '.html': 'text' },
-    plugins: [replaced, empty, styles]
+    loader: { '.html': 'text', '.css': 'text' },
+    plugins: [replaced, empty, styles, frame]
 });
 await build({ ...common, entryPoints: [path.join(src, 'loader.js')], outfile: path.join(out, 'loader.js'), format: 'iife' });
 await copyFile(path.join(root, 'node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs'), path.join(out, 'libraries/pdf.worker.js'));

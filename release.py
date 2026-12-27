@@ -21,9 +21,9 @@ now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 about = {
     "guid": guid,
     "name": "Heimstatt Reader",
-    "description": "A PDF reader for the Jellyfin web client: pinch and double tap zoom, page by page or continuous "
-                   "scrolling, two pages side by side, a page overview. Written by an AI (Claude), see the README.",
-    "overview": "A better PDF reader for the web client",
+    "description": "A reader for PDF and EPUB books in the Jellyfin web client: zoom and font size, page by page or "
+                   "continuous scrolling, search, speed reading. Written by an AI (Claude), see the README.",
+    "overview": "A better reader for PDF and EPUB books in the web client",
     "owner": "Heimstatt",
     "category": "Books",
 }

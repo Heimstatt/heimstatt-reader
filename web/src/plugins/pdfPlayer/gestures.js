@@ -27,6 +27,18 @@ function isInteractive(target) {
     return !!target?.closest?.('a, button, input, select, textarea');
 }
 
+// share of the width at both sides where a tap turns the page
+const TAP_SIDE = 0.3;
+// share of the height at the top and the bottom where a tap shows the controls, also at the sides
+const TAP_EDGE = 0.2;
+
+/** What a tap does when pages are turned, x and y from 0 to 1: -1 left page, 1 right page, 0 controls. */
+export function getTapAction(x, y) {
+    if (y < TAP_EDGE || y > 1 - TAP_EDGE) return 0;
+    if (x < TAP_SIDE) return -1;
+    return x > 1 - TAP_SIDE ? 1 : 0;
+}
+
 export class PdfGestures {
     /**
      * @param {HTMLElement} element The scrolling container.

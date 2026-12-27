@@ -4,6 +4,20 @@
 
 <div class="pdfPlayerOsd"></div>
 
+<div class="pdfPlayerSearch hide" role="search">
+    <input type="search" class="pdfPlayerSearchInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="${PdfReaderSearch}" aria-label="${PdfReaderSearch}">
+    <span class="pdfPlayerSearchResult" role="status"></span>
+    <button is="paper-icon-button-light" type="button" class="autoSize pdfPlayerSearchPrevious" title="${PdfReaderSearchPrevious}">
+        <span class="material-icons keyboard_arrow_up" aria-hidden="true"></span>
+    </button>
+    <button is="paper-icon-button-light" type="button" class="autoSize pdfPlayerSearchNext" title="${PdfReaderSearchNext}">
+        <span class="material-icons keyboard_arrow_down" aria-hidden="true"></span>
+    </button>
+    <button is="paper-icon-button-light" type="button" class="autoSize pdfPlayerSearchClose" title="${ButtonClose}">
+        <span class="material-icons close" aria-hidden="true"></span>
+    </button>
+</div>
+
 <div class="pdfPlayerThumbnails hide">
     <div class="pdfPlayerThumbnailsHeader">
         <div class="pdfPlayerThumbnailsTitle">${PdfReaderPageOverview}</div>

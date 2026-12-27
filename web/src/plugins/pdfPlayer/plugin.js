@@ -13,8 +13,10 @@ import * as userSettings from '../../scripts/settings/userSettings';
 import Events from '../../utils/events.ts';
 import { renderComponent } from '../../utils/reactUtils';
 import PdfDetailRenderer from './detailRenderer';
-import PdfGestures from './gestures';
+import PdfGestures, { getTapAction } from './gestures';
 import PdfOsd, { PdfOsdState } from './PdfOsd';
+import PdfSearch from './search';
+import { limitSearch } from './searchText';
 import PdfSpeedReader, { DEFAULT_WPM, hasText, validWpm } from './speedReader';
 import PdfThumbnails from './thumbnails';
 
@@ -44,13 +46,12 @@ const MAX_ZOOM = 8;
 const DOUBLE_TAP_ZOOM = 2.5;
 // pdf.js accepts scales up to 10
 const MAX_SCALE = 10;
-// share of the width at both sides where a tap turns the page
-const TAP_ZONE = 0.3;
 const SCROLL_PROGRESS_DELAY = 1000;
 const RESIZE_DELAY = 150;
 const WHEEL_GESTURE_GAP = 250;
-// pdf.js TextLayerMode.DISABLE, text selection would interfere with the touch gestures
-const TEXT_LAYER_DISABLED = 0;
+// pdf.js TextLayerMode.ENABLE, the text is invisible and only used to highlight the matches of a search.
+// It cannot be selected (see style.scss), that would interfere with the touch gestures.
+const TEXT_LAYER_ENABLED = 1;
 
 function clamp(value, min, max) {
     return Math.min(Math.max(value, min), max);
@@ -105,6 +106,9 @@ export class PdfPlayer {
         this.goToPage = this.goToPage.bind(this);
         this.openThumbnails = this.openThumbnails.bind(this);
         this.closeThumbnails = this.closeThumbnails.bind(this);
+        this.openSearch = this.openSearch.bind(this);
+        this.closeSearch = this.closeSearch.bind(this);
+        this.onSearchToggle = this.onSearchToggle.bind(this);
         this.openSpeedReader = this.openSpeedReader.bind(this);
         this.closeSpeedReader = this.closeSpeedReader.bind(this);
         this.toggleFullscreen = this.toggleFullscreen.bind(this);
@@ -173,6 +177,8 @@ export class PdfPlayer {
         this.thumbnails = null;
         this.speedReader?.destroy();
         this.speedReader = null;
+        this.search?.destroy();
+        this.search = null;
 
         if (this.container) {
             this.container.removeEventListener('scroll', this.onScroll);
@@ -182,6 +188,8 @@ export class PdfPlayer {
         if (this.pdfViewer) {
             this.pdfViewer.setDocument(null);
             this.linkService.setDocument(null);
+            this.findController.setDocument(null);
+            this.findController = null;
             this.pdfViewer = null;
             this.linkService = null;
             this.eventBus = null;
@@ -224,6 +232,19 @@ export class PdfPlayer {
 
     onWindowKeyDown(e) {
         if (!this.loaded) return;
+
+        // the search of the browser cannot see the pages that are not rendered
+        const overlay = this.thumbnails?.isOpen() || this.speedReader?.isOpen();
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f' && !overlay) {
+            e.preventDefault();
+            this.openSearch();
+            return;
+        }
+
+        if (this.search?.isOpen() && !overlay && !e.ctrlKey && !e.altKey && !e.metaKey
+            && this.search.onKey(e, keyboardnavigation.getKeyName(e))) {
+            return;
+        }
 
         // Skip modified keys
         if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
@@ -360,6 +381,7 @@ export class PdfPlayer {
             onToggleFit: this.toggleFit,
             onToggleSpread: this.toggleSpread,
             onOpenThumbnails: this.openThumbnails,
+            onOpenSearch: this.openSearch,
             onOpenSpeedReader: this.openSpeedReader,
             onSeek: this.goToPage
         }, elem.querySelector('.pdfPlayerOsd'));
@@ -431,6 +453,7 @@ export class PdfPlayer {
 
                     this.pdfViewer.setDocument(book);
                     this.linkService.setDocument(book);
+                    this.findController.setDocument(book);
                 });
             });
         }).catch(err => {
@@ -442,7 +465,7 @@ export class PdfPlayer {
     }
 
     createViewer(elem) {
-        const { EventBus, LinkTarget, PDFLinkService, PDFViewer, RenderingStates } = this.pdfjsViewer;
+        const { EventBus, FindState, LinkTarget, PDFFindController, PDFLinkService, PDFViewer, RenderingStates } = this.pdfjsViewer;
         const { AnnotationEditorType, AnnotationMode } = this.pdfjs;
 
         const container = elem.querySelector('.pdfPlayerContainer');
@@ -457,18 +480,35 @@ export class PdfPlayer {
             // links keep the zoom chosen by the user
             ignoreDestinationZoom: true
         });
+        this.findController = new (limitSearch(PDFFindController))({
+            eventBus: this.eventBus,
+            linkService: this.linkService
+        });
         this.pdfViewer = new PDFViewer({
             container,
             viewer: this.viewerElement,
             eventBus: this.eventBus,
             linkService: this.linkService,
+            findController: this.findController,
             removePageBorders: true,
-            textLayerMode: TEXT_LAYER_DISABLED,
+            textLayerMode: TEXT_LAYER_ENABLED,
             annotationMode: AnnotationMode.ENABLE,
             // no annotation editing, its cleanup also fails in this pdf.js version
             annotationEditorMode: AnnotationEditorType.DISABLE
         });
         this.linkService.setViewer(this.pdfViewer);
+        this.search = new PdfSearch(elem.querySelector('.pdfPlayerSearch'), {
+            eventBus: this.eventBus,
+            // scanned documents often contain pictures only, all pages were read once nothing is found
+            isWithoutText: () => {
+                const contents = this.findController?._pageContents;
+                return !!contents?.length && contents.every(content => !content?.trim());
+            },
+            getLimit: () => this.findController?.getLimit(),
+            findStates: FindState,
+            onToggle: this.onSearchToggle,
+            onClose: this.closeSearch
+        });
         this.extendRenderingQueue();
 
         this.eventBus.on('pagesinit', this.onPagesInit);
@@ -683,6 +723,29 @@ export class PdfPlayer {
         this.container?.focus({ preventScroll: true });
     }
 
+    openSearch() {
+        if (!this.loaded || !this.search) return;
+
+        this.osdRef?.current?.hide();
+        this.search.open();
+    }
+
+    closeSearch() {
+        this.search?.close();
+        this.container?.focus({ preventScroll: true });
+    }
+
+    /** The search bar takes some of the height, matches at the top of a page would be hidden below it otherwise. */
+    onSearchToggle() {
+        const zoomed = this.isZoomed();
+        this.container.classList.toggle('pdfPlayerSearching', this.search.isOpen());
+        if (zoomed) {
+            this.pdfViewer.update();
+        } else {
+            this.resetZoom();
+        }
+    }
+
     /** Speed reading needs text, scanned documents often have none. The button only appears if there is some. */
     setUpSpeedReader(elem, book) {
         hasText(book).then(result => {
@@ -813,18 +876,18 @@ export class PdfPlayer {
         this.zoomTo(this.pdfViewer.currentScale * factor, this.getAnchor(x, y), x, y);
     }
 
-    onTap(x) {
+    onTap(x, y) {
         if (!this.loaded) return;
 
         if (this.settings.mode === 'flip') {
             const rect = this.container.getBoundingClientRect();
-            const position = (x - rect.left) / rect.width;
+            const action = getTapAction((x - rect.left) / rect.width, (y - rect.top) / rect.height);
 
-            if (position < TAP_ZONE) {
+            if (action < 0) {
                 this.previous();
                 return;
             }
-            if (position > 1 - TAP_ZONE) {
+            if (action > 0) {
                 this.next();
                 return;
             }

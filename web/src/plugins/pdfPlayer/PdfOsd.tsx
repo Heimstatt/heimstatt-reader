@@ -125,6 +125,7 @@ interface PdfOsdProps {
     onToggleFit: () => void;
     onToggleSpread: () => void;
     onOpenThumbnails: () => void;
+    onOpenSearch: () => void;
     onOpenSpeedReader: () => void;
     onSeek: (page: number) => void;
 }
@@ -142,6 +143,7 @@ const PdfOsd: FC<PdfOsdProps> = ({
     onToggleFit,
     onToggleSpread,
     onOpenThumbnails,
+    onOpenSearch,
     onOpenSpeedReader,
     onSeek
 }) => {
@@ -153,6 +155,11 @@ const PdfOsd: FC<PdfOsdProps> = ({
                 onClick={onOpenThumbnails}
                 icon='apps'
                 title={globalize.translate('PdfReaderPageOverview')}
+            />
+            <IconButton
+                onClick={onOpenSearch}
+                icon='search'
+                title={globalize.translate('PdfReaderSearch')}
             />
             {hasText && (
                 <IconButton

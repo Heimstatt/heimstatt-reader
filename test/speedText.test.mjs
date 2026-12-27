@@ -37,3 +37,10 @@ test('sentences and pauses', () => {
     assert.equal(wordDuration('Ende.“', 300), 500);
     assert.ok(wordDuration('aber,', 300) > 200);
 });
+
+test('a text with 30000 lines is joined quickly', () => {
+    const items = Array.from({ length: 30000 }, (_, i) => ({ str: `Zeile ${i} mit etwas mehr Text und einem Tren-`, hasEOL: true }));
+    const start = performance.now();
+    assert.ok(itemsToText(items).startsWith('Zeile 0 mit etwas mehr Text und einem Tren-Zeile 1'));
+    assert.ok(performance.now() - start < 2000);
+});

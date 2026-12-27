@@ -44,10 +44,12 @@ export async function hasText(book) {
 }
 
 export class PdfSpeedReader {
-    constructor(element, book, { wpm, onPage, onWpm, onClose }) {
+    constructor(element, book, { wpm, unit = '', onPage, onWpm, onClose }) {
         this.element = element;
         this.book = book;
         this.wpm = wpm;
+        // the strings that name a page have a variant for chapters
+        this.unit = unit;
         this.onPage = onPage;
         this.onWpm = onWpm;
         this.onClose = onClose;
@@ -103,18 +105,19 @@ export class PdfSpeedReader {
         return this.opened;
     }
 
-    /** Start at the first of the visible pages, or continue at the last word if its page is among them. */
-    open(first, last) {
+    /** Start at the first of the visible pages or at the given word, or continue at the last word if its page is among them. */
+    open(first, last, index) {
         this.opened = true;
         this.element.classList.remove('hide');
         this.element.focus({ preventScroll: true });
         this.updateControls();
 
         if (this.words.length && this.page >= first && this.page <= last) {
+            if (index !== undefined) this.index = Math.min(index, this.words.length - 1);
             this.showWord();
             return Promise.resolve();
         }
-        return this.goToPage(first, 1);
+        return this.goToPage(first, 1, false, index);
     }
 
     close() {
@@ -156,7 +159,7 @@ export class PdfSpeedReader {
     }
 
     /** Go to the next page with text in the given direction, a notice names the pages left out. */
-    async goToPage(start, direction, atEnd = false) {
+    async goToPage(start, direction, atEnd = false, index = 0) {
         clearTimeout(this.timeout);
         const request = ++this.request;
         let pageNumber = start;
@@ -167,7 +170,7 @@ export class PdfSpeedReader {
             if (request !== this.request) return;
             if (!words || words.length) break;
             // long scanned parts take a moment
-            if (pageNumber !== start) this.showNotice(translate('PdfReaderSpeedSearching', pageNumber));
+            if (pageNumber !== start) this.showNotice(translate('PdfReaderSpeedSearching' + this.unit, pageNumber));
             pageNumber += direction;
         }
 
@@ -175,8 +178,8 @@ export class PdfSpeedReader {
         const first = Math.min(start, pageNumber - direction);
         const last = Math.max(start, pageNumber - direction);
         const skippedNotice = skipped === 1 ?
-            translate('PdfReaderSpeedNoText', first) :
-            translate('PdfReaderSpeedNoTextRange', first, last);
+            translate('PdfReaderSpeedNoText' + this.unit, first) :
+            translate('PdfReaderSpeedNoTextRange' + this.unit, first, last);
 
         if (!words) {
             // stop here instead of leaving something out unnoticed, playing on continues with the next page
@@ -185,7 +188,7 @@ export class PdfSpeedReader {
             this.index = 0;
             this.pause();
             this.onPage(pageNumber);
-            const failed = translate('PdfReaderSpeedFailed', pageNumber);
+            const failed = translate('PdfReaderSpeedFailed' + this.unit, pageNumber);
             this.showNotice(skipped ? `${skippedNotice}. ${failed}` : failed);
             this.pageLabel.textContent = translate('PdfReaderPageOf', pageNumber, this.book.numPages);
             return;
@@ -200,6 +203,7 @@ export class PdfSpeedReader {
         this.page = pageNumber;
         this.words = words;
         this.index = atEnd ? sentenceStart(words, words.length - 1) : 0;
+        if (!skipped) this.index = Math.max(this.index, Math.min(index, words.length - 1));
         this.onPage(pageNumber);
 
         if (skipped) {

@@ -83,6 +83,11 @@ const check = (name, ok, info = '') => { results.push(ok); console.log(`${ok ? '
     await page.waitForTimeout(500);
     await page.touchscreen.tap(box.width * 0.1, box.height / 2);
     check('tap on the left side turns back', await waitLabel('1 / 30'), await label());
+    await page.waitForTimeout(2600);
+    await page.touchscreen.tap(box.width * 0.92, box.height * 0.12); await page.waitForTimeout(600);
+    const shown = await page.locator('#pdfPlayer .bookOsd button').first().evaluate(b => { const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); });
+    check('tap at the top right shows the controls', shown && await label() === '1 / 30', await label());
+    await page.waitForTimeout(2600); // until the controls are hidden again
   } else {
     await page.keyboard.press('ArrowRight');
     check('arrow key turns the page', await waitLabel('2 / 30') || await waitLabel('3 / 30'), await label());

@@ -1,0 +1,71 @@
+<div class="epubPlayerStage" tabindex="-1"></div>
+
+<div class="pdfPlayerOsd"></div>
+
+<div class="pdfPlayerSearch hide" role="search">
+    <input type="search" class="pdfPlayerSearchInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="${PdfReaderSearch}" aria-label="${PdfReaderSearch}">
+    <span class="pdfPlayerSearchResult" role="status"></span>
+    <button is="paper-icon-button-light" type="button" class="autoSize pdfPlayerSearchPrevious" title="${PdfReaderSearchPrevious}">
+        <span class="material-icons keyboard_arrow_up" aria-hidden="true"></span>
+    </button>
+    <button is="paper-icon-button-light" type="button" class="autoSize pdfPlayerSearchNext" title="${PdfReaderSearchNext}">
+        <span class="material-icons keyboard_arrow_down" aria-hidden="true"></span>
+    </button>
+    <button is="paper-icon-button-light" type="button" class="autoSize pdfPlayerSearchClose" title="${ButtonClose}">
+        <span class="material-icons close" aria-hidden="true"></span>
+    </button>
+</div>
+
+<div class="epubPlayerLink hide" role="dialog" aria-modal="true">
+    <div class="epubPlayerLinkBox">
+        <div>${EpubReaderOpenLink}</div>
+        <div class="epubPlayerLinkAddress" dir="ltr"></div>
+        <div class="epubPlayerLinkButtons">
+            <button type="button" class="epubPlayerLinkCancel">${ButtonCancel}</button>
+            <a class="epubPlayerLinkOpen" target="_blank" rel="noopener noreferrer">${EpubReaderOpen}</a>
+        </div>
+    </div>
+</div>
+
+<div class="epubPlayerContents hide">
+    <div class="pdfPlayerThumbnailsHeader">
+        <div class="pdfPlayerThumbnailsTitle">${TableOfContents}</div>
+        <button is="paper-icon-button-light" type="button" class="autoSize epubPlayerContentsClose" title="${ButtonClose}">
+            <span class="material-icons close" aria-hidden="true"></span>
+        </button>
+    </div>
+    <div class="epubPlayerContentsList"></div>
+</div>
+
+<div class="pdfPlayerSpeed hide" tabindex="-1">
+    <div class="pdfPlayerSpeedHeader">
+        <div class="pdfPlayerSpeedTitle">${PdfReaderSpeed}</div>
+        <span class="pdfPlayerSpeedPage"></span>
+        <button is="paper-icon-button-light" type="button" class="autoSize pdfPlayerSpeedClose" title="${ButtonClose}">
+            <span class="material-icons close" aria-hidden="true"></span>
+        </button>
+    </div>
+    <div class="pdfPlayerSpeedStage">
+        <div class="pdfPlayerSpeedWord"><span class="pdfPlayerSpeedLeft"></span><span class="pdfPlayerSpeedPivot"></span><span class="pdfPlayerSpeedRight"></span></div>
+        <div class="pdfPlayerSpeedNotice hide"></div>
+    </div>
+    <div class="pdfPlayerSpeedControls">
+        <button is="paper-icon-button-light" type="button" class="autoSize pdfPlayerSpeedBack" title="${PdfReaderSpeedBack}">
+            <span class="material-icons fast_rewind" aria-hidden="true"></span>
+        </button>
+        <button is="paper-icon-button-light" type="button" class="autoSize pdfPlayerSpeedPlay" title="${Play}">
+            <span class="material-icons play_arrow" aria-hidden="true"></span>
+        </button>
+        <button is="paper-icon-button-light" type="button" class="autoSize pdfPlayerSpeedForward" title="${PdfReaderSpeedForward}">
+            <span class="material-icons fast_forward" aria-hidden="true"></span>
+        </button>
+        <span class="pdfPlayerSpeedGap"></span>
+        <button is="paper-icon-button-light" type="button" class="autoSize pdfPlayerSpeedSlower" title="${PdfReaderSpeedSlower}">
+            <span class="material-icons remove" aria-hidden="true"></span>
+        </button>
+        <span class="pdfPlayerSpeedWpm"></span>
+        <button is="paper-icon-button-light" type="button" class="autoSize pdfPlayerSpeedFaster" title="${PdfReaderSpeedFaster}">
+            <span class="material-icons add" aria-hidden="true"></span>
+        </button>
+    </div>
+</div>

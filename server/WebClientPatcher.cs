@@ -10,6 +10,9 @@ public static class WebClientPatcher
     /// <summary>The name of the function in loader.js, jellyfin-web looks it up on the window object.</summary>
     public const string PlayerName = "HeimstattPdfReader";
 
+    /// <summary>The players in config.json, one for each format. loader.js defines a function for each of them.</summary>
+    private static readonly string[] _players = [PlayerName, "HeimstattEpubReader"];
+
     private static readonly JsonSerializerOptions _jsonOptions = new()
     {
         WriteIndented = true,
@@ -59,12 +62,16 @@ public static class WebClientPatcher
             return null;
         }
 
-        if (plugins.Any(plugin => plugin is JsonValue value && value.TryGetValue<string>(out var name) && name == PlayerName))
+        if (plugins.Any(plugin => plugin is JsonValue value && value.TryGetValue<string>(out var name) && _players.Contains(name)))
         {
             return null;
         }
 
-        plugins.Add(PlayerName);
+        foreach (var player in _players)
+        {
+            plugins.Add(player);
+        }
+
         return config.ToJsonString(_jsonOptions);
     }
 }

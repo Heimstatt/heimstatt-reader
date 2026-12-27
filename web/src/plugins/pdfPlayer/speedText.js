@@ -8,31 +8,29 @@ const MAX_WORD = 45;
 
 /** Join the text items of pdf.js, words divided at the end of a line are put together again. */
 export function itemsToText(items) {
-    const lines = [''];
+    const lines = [[]];
     for (const { str, hasEOL } of items) {
         if (typeof str !== 'string') continue;
-        lines[lines.length - 1] += str;
-        if (hasEOL) lines.push('');
+        lines[lines.length - 1].push(str);
+        if (hasEOL) lines.push([]);
     }
 
-    let text = '';
-    for (const line of lines.map(l => l.trim()).filter(Boolean)) {
-        if (text.endsWith('\u00ad')) {
-            text = text.slice(0, -1) + line;
-        } else if (/\p{L}[-‐]$/u.test(text)) {
-            const divided = /^\p{Ll}/u.test(line) && !AFTER_HYPHEN.test(line);
-            if (divided) {
-                text = text.slice(0, -1) + line;
-            } else {
-                // "Jellyfin-\nServer" keeps its hyphen, "Vor-\nund" also needs the space
-                text += (/^\p{Lu}/u.test(line) ? '' : ' ') + line;
-            }
-        } else {
-            text += (text ? ' ' : '') + line;
+    // collected in parts, looking at the end of a growing string is slow
+    const parts = [];
+    let last = '';
+    for (const line of lines.map(l => l.join('').trim()).filter(Boolean)) {
+        const isHyphen = /\p{L}[-‐]$/u.test(last);
+        if (last.endsWith('\u00ad') || (isHyphen && /^\p{Ll}/u.test(line) && !AFTER_HYPHEN.test(line))) {
+            parts[parts.length - 1] = parts[parts.length - 1].slice(0, -1);
+        } else if (last && !(isHyphen && /^\p{Lu}/u.test(line))) {
+            // "Jellyfin-\nServer" keeps its hyphen, "Vor-\nund" also needs the space
+            parts.push(' ');
         }
+        parts.push(line);
+        last = line;
     }
 
-    return text.replaceAll('\u00ad', '');
+    return parts.join('').replaceAll('\u00ad', '');
 }
 
 export function textToWords(text) {

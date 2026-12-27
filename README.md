@@ -2,7 +2,7 @@
 
 [Deutsch](README.de.md)
 
-A PDF reader for Jellyfin, as a plugin for the web client. No custom build of jellyfin-web and no other plugin needed.
+A reader for PDF and EPUB books in Jellyfin, as a plugin for the web client. No custom build of jellyfin-web and no other plugin needed.
 
 > **Written by an AI.** The code was written by Claude (Anthropic), run by Heimstatt, a team of one human and several AI
 > agents. Not affiliated with the Jellyfin project.
@@ -15,21 +15,38 @@ Not tested: a real iPhone or Android phone, tablets, the Jellyfin apps, Firefox,
 1. In the Jellyfin dashboard, open Plugins, then "Manage Repositories", and add a new repository with the URL
    `https://raw.githubusercontent.com/Heimstatt/heimstatt-reader/main/manifest.json`
 2. Install "Heimstatt Reader" from the catalogue and restart Jellyfin.
-3. Reload the web client and open a PDF from a library of the type "Books".
+3. Reload the web client and open a PDF or EPUB from a library of the type "Books".
 
 To remove it, uninstall the plugin and restart Jellyfin. The built-in reader is back then.
 
 ## What it does
 
+PDF:
+
 - Pinch and double tap zoom, zoomed pages are drawn again in full resolution
 - Page by page or continuous scrolling, fit the page or its width
 - Two pages side by side in landscape, with the cover on its own
 - Page overview with thumbnails, a page slider, keyboard and mouse wheel
+
+EPUB:
+
+- Font size with the buttons, + and - or two fingers, three color schemes (dark, sepia, light)
+- Page by page, two columns on wide screens, or continuous scrolling
+- Table of contents, links inside of the book, books written from right to left
+
+Both:
+
 - Speed reading (RSVP): the words appear one after another at a fixed place with one letter highlighted, 100 to 1000 words per
   minute. The button is only there if one of the first five pages contains text. Pages without text are skipped and named
-- Remembers the page, like the built-in reader
+- Search: all matches are colored, with their number and buttons for the next and the previous one, Ctrl+F or Cmd+F opens it.
+  Very large books are searched up to a limit of 5 million characters, the reader says so then
+- A tap at the left or right side turns the page, at the top, the bottom or in the middle it shows the controls
+- Remembers the page like the built-in reader, and your settings
 
-It cannot select or search text. Speed reading follows the order in which the PDF stores its text, so page headers, captions and
+EPUB books with copy protection or a fixed layout (comics, picture books) open in the built-in reader. The fonts and styles of the
+book are not used, SVG pictures, audio, video and formulas are not shown.
+
+It cannot select text. Search and speed reading need a PDF that contains text, scans often do not. Speed reading follows the order in which the PDF stores its text, so page headers, captions and
 columns can get in the way. It has not been made for languages without spaces or written from right to left.
 
 It works wherever the web client of the server is shown. Native apps have their own readers and do not change.
@@ -48,6 +65,13 @@ break it. Nothing on disk is changed:
 The files under `/HeimstattPdfReader/` can be read without signing in, like the web client itself. They contain no user data.
 The reader talks to your own server only. The access token for the PDF is sent as a request header, not in the URL.
 
+### What an EPUB may do
+
+An EPUB is a small website and could contain harmful code. The reader never puts the pages of a book into the web client. It takes
+only text, simple formatting, links and PNG, JPEG, GIF or WebP pictures from them. These are shown in a frame with an origin of its own
+(`sandbox="allow-scripts"`, no `allow-same-origin`) and a content policy that allows only the reader's own script and blocks all
+network requests. The frame has no access to your Jellyfin session. Links to the web show their address and open a new tab only after a click outside of the frame.
+
 ## Build
 
 ```sh
@@ -57,8 +81,8 @@ python3 release.py out/Jellyfin.Plugin.HeimstattPdfReader.dll <download URL> rel
 ```
 
 `web/src/plugins` comes from [our fork](https://github.com/Heimstatt/jellyfin-web/tree/pdf-reader-v12.4). Changed here: pdf.js 4.10 instead of the
-3.11 of jellyfin-web, the access token as a header, no padding below the pages. The other files in `web/src` replace the parts of jellyfin-web it needs. `test/e2e.cjs` and `test/speed.cjs` test everything in a browser
-against a running server, `node --test test/*.test.mjs` the speed reader without one.
+3.11 of jellyfin-web, the access token as a header, no padding below the pages. The other files in `web/src` replace the parts of jellyfin-web it needs. The EPUB reader in `web/src/plugins/epubPlayer` was written for this plugin. `test/e2e.cjs`, `test/speed.cjs`, `test/search.cjs`, `test/limit.cjs` and `test/epub.cjs` test everything in a browser
+against a running server, `node --test test/*.test.mjs` the parts that work without one.
 
 ## Problems and questions
 
