@@ -22,7 +22,7 @@ about = {
     "guid": guid,
     "name": "Heimstatt Reader",
     "description": "A reader for PDF and EPUB books in the Jellyfin web client: zoom and font size, page by page or "
-                   "continuous scrolling, search, speed reading. Written by an AI (Claude), see the README.",
+                   "continuous scrolling, search, speed reading, bookmarks, highlights and notes. Written by an AI (Claude), see the README.",
     "overview": "A better reader for PDF and EPUB books in the web client",
     "owner": "Heimstatt",
     "category": "Books",

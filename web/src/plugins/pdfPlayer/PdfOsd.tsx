@@ -4,6 +4,7 @@ import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
 import IconButton from '../../elements/emby-button/IconButton';
 import globalize from 'lib/globalize';
 import BookOsd, { type BookOsdHandle } from '../bookPlayer/BookOsd/BookOsd';
+import SliderTicks from '../notes/SliderTicks';
 
 export interface PdfOsdSnapshot {
     mode: string;
@@ -12,6 +13,9 @@ export interface PdfOsdSnapshot {
     page: number;
     pageCount: number;
     hasText: boolean;
+    hasBookmark?: boolean;
+    bookmarks?: number[];
+    highlights?: number[];
 }
 
 /** State the player shares with the controls, the player updates it and the controls render it. */
@@ -62,11 +66,13 @@ const SPREAD_BUTTONS: Record<string, ButtonInfo> = {
 interface PageSliderProps {
     page: number;
     pageCount: number;
+    bookmarks?: number[];
+    highlights?: number[];
     osdRef: RefObject<BookOsdHandle>;
     onSeek: (page: number) => void;
 }
 
-const PageSlider: FC<PageSliderProps> = ({ page, pageCount, osdRef, onSeek }) => {
+const PageSlider: FC<PageSliderProps> = ({ page, pageCount, bookmarks, highlights, osdRef, onSeek }) => {
     const slider = useRef<HTMLInputElement>(null);
     // the page shown while the slider is moved, the player only turns the page once it is released
     const [preview, setPreview] = useState<number | null>(null);
@@ -95,17 +101,19 @@ const PageSlider: FC<PageSliderProps> = ({ page, pageCount, osdRef, onSeek }) =>
 
     return (
         <>
-            <input
-                ref={slider}
-                type='range'
-                className='pdfPlayerSlider'
-                min={1}
-                max={Math.max(pageCount, 1)}
-                step={1}
-                value={value}
-                onChange={onInput}
-                title={globalize.translate('PdfReaderPageOf', value, pageCount)}
-            />
+            <SliderTicks bookmarks={bookmarks} highlights={highlights}>
+                <input
+                    ref={slider}
+                    type='range'
+                    className='pdfPlayerSlider'
+                    min={1}
+                    max={Math.max(pageCount, 1)}
+                    step={1}
+                    value={value}
+                    onChange={onInput}
+                    title={globalize.translate('PdfReaderPageOf', value, pageCount)}
+                />
+            </SliderTicks>
             <span className='pdfPlayerPageLabel'>
                 {pageCount ? globalize.translate('PdfReaderPageOf', value, pageCount) : ''}
             </span>
@@ -127,6 +135,7 @@ interface PdfOsdProps {
     onOpenThumbnails: () => void;
     onOpenSearch: () => void;
     onOpenSpeedReader: () => void;
+    onToggleBookmark: () => void;
     onSeek: (page: number) => void;
 }
 
@@ -145,9 +154,10 @@ const PdfOsd: FC<PdfOsdProps> = ({
     onOpenThumbnails,
     onOpenSearch,
     onOpenSpeedReader,
+    onToggleBookmark,
     onSeek
 }) => {
-    const { mode, fit, spread, page, pageCount, hasText } = useSyncExternalStore(state.subscribe, state.getSnapshot);
+    const { mode, fit, spread, page, pageCount, hasText, hasBookmark, bookmarks, highlights } = useSyncExternalStore(state.subscribe, state.getSnapshot);
 
     const headerControls = (
         <>
@@ -183,6 +193,12 @@ const PdfOsd: FC<PdfOsdProps> = ({
                 icon={FIT_BUTTONS[fit].icon}
                 title={globalize.translate(FIT_BUTTONS[fit].title)}
             />
+            <IconButton
+                onClick={onToggleBookmark}
+                className={hasBookmark ? 'readerBookmarkSet' : undefined}
+                icon={hasBookmark ? 'bookmark' : 'bookmark_border'}
+                title={globalize.translate(hasBookmark ? 'ReaderBookmarkRemoveHere' : 'ReaderBookmarkAdd')}
+            />
         </>
     );
 
@@ -197,7 +213,7 @@ const PdfOsd: FC<PdfOsdProps> = ({
             onToggleFullscreen={onToggleFullscreen}
             headerControls={headerControls}
             footerControls={
-                <PageSlider page={page} pageCount={pageCount} osdRef={osdRef} onSeek={onSeek} />
+                <PageSlider page={page} pageCount={pageCount} bookmarks={bookmarks} highlights={highlights} osdRef={osdRef} onSeek={onSeek} />
             }
         />
     );

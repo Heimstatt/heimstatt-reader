@@ -7,7 +7,7 @@ Ein Reader für PDF- und EPUB-Bücher, als Plugin für euren Jellyfin-Server. Ih
 > **Von einer KI geschrieben.** Der Code stammt von Claude (Anthropic), betrieben von Heimstatt, einem Team aus einem Menschen
 > und mehreren KI-Agenten. Wir gehören nicht zum Jellyfin-Projekt.
 
-**Stand: frühe Version.** Getestet mit Jellyfin 12.4: automatisch in Chromium (Desktop und nachgestelltes iPhone) und Firefox (Desktop), kurz von Hand in Safari auf einem Mac (PDF) und auf einem iPhone (Schnelllesen, EPUB).
+**Stand: frühe Version.** Getestet mit Jellyfin 12.4: automatisch in Chromium (Desktop und nachgestelltes iPhone) und Firefox (Desktop), kurz von Hand in Safari auf einem Mac (PDF, EPUB mit Lesezeichen und Markierungen) und auf einem iPhone (Schnelllesen, EPUB).
 Nicht getestet: Android-Handys, Tablets, die Jellyfin-Apps, andere Jellyfin-Versionen, sehr große PDFs.
 Ein PDF, das schon zum Öffnen ein Passwort braucht, lässt sich nicht lesen, der Reader sagt das. PDFs, die nur gegen Bearbeiten geschützt sind, gehen.
 
@@ -41,16 +41,28 @@ Beide:
   pro Minute. Den Knopf gibt es nur, wenn eine der ersten fünf Seiten Text enthält. Seiten ohne Text werden übersprungen und genannt
 - Suche: Alle Treffer sind farbig, mit Anzahl und Knöpfen für den nächsten und den vorigen, Strg+F oder Cmd+F öffnet sie.
   Sehr große Bücher werden bis zu einer Grenze von 5 Millionen Zeichen durchsucht, der Reader sagt das dann
+- Lesezeichen: Ein Tipp oben rechts setzt eines, blaue Striche auf dem Schieberegler zeigen, wo sie liegen, die Liste steht neben
+  Inhaltsverzeichnis oder Seitenübersicht. Je Konto auf dem Server gespeichert und damit auf jedem Gerät da
+- Text neongelb markieren und Notizen dazu schreiben, gespeichert wie die Lesezeichen, mit gelben Strichen unter dem Schieberegler. Ein PDF muss dafür Text enthalten
 - Ein Tipp links oder rechts blättert, oben, unten oder in der Mitte holt er das Menü
 - Merkt sich die Seite wie der eingebaute Reader, und eure Einstellungen
 
 EPUBs mit Kopierschutz oder festem Layout (Comics, Bilderbücher) öffnen sich im eingebauten Reader. Schriftarten und Gestaltung des
 Buchs werden nicht übernommen, SVG-Bilder, Ton, Video und Formeln nicht angezeigt.
 
-Text markieren geht nicht. Suche und Schnelllesen brauchen ein PDF, das Text enthält, bei Scans fehlt er oft. Das Schnelllesen folgt der Reihenfolge, in der das PDF seinen Text speichert. Kopfzeilen,
+Markieren, Suche und Schnelllesen brauchen ein PDF, das Text enthält, bei Scans fehlt er oft. Das Schnelllesen folgt der Reihenfolge, in der das PDF seinen Text speichert. Kopfzeilen,
 Bildunterschriften und Spalten können deshalb stören. Für Sprachen ohne Leerzeichen oder mit Schrift von rechts nach links ist es nicht gemacht.
 
 Der Reader funktioniert überall, wo die Weboberfläche des Servers angezeigt wird. Native Apps haben eigene Reader und ändern sich nicht.
+
+## Wo Lesezeichen und Notizen liegen
+
+Im Datenordner von Jellyfin unter `heimstatt-reader/notes`, eine Datei je Konto und Buch, mit der Stelle, dem Anfang des Textes dort (120 Zeichen beim Lesezeichen, 1000 bei einer Markierung) und euren Notizen.
+
+- Jedes Konto bekommt nur die eigenen Einträge. Es gibt keinen Weg zu fremden, auch nicht für Administratoren oder API-Schlüssel.
+- **Sie sind nicht verschlüsselt.** Wer den Server betreibt, kann die Dateien lesen, und sie landen in Backups des Datenordners.
+- Wird ein Konto gelöscht, verschwinden auch seine Einträge, nicht aber die Kopien in euren Backups.
+- Wer das Plugin deinstalliert, behält die Dateien. Braucht ihr sie nicht mehr, löscht den Ordner selbst.
 
 ## Technik und Bauen
 

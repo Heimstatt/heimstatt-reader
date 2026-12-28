@@ -2,6 +2,7 @@ import { PluginType } from 'constants/pluginType';
 
 import { host } from '../../host';
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
+import { getNotesAddress } from '../../shim/library-api';
 import loading from '../../components/loading/loading';
 import keyboardnavigation from '../../scripts/keyboardNavigation';
 import dialogHelper from '../../components/dialogHelper/dialogHelper';
@@ -12,6 +13,10 @@ import * as userSettings from '../../scripts/settings/userSettings';
 import Events from '../../utils/events.ts';
 import { renderComponent } from '../../utils/reactUtils';
 import { getTapAction } from '../pdfPlayer/gestures';
+import Bookmarks from '../notes/bookmarks';
+import NoteEditor from '../notes/editor';
+import NoteStore, { cutText } from '../notes/store';
+import showToast from '../notes/toast';
 import showMessage from '../pdfPlayer/message';
 import PdfSearch from '../pdfPlayer/search';
 import PdfSpeedReader, { DEFAULT_WPM, validWpm } from '../pdfPlayer/speedReader';
@@ -20,7 +25,8 @@ import { PdfOsdState as OsdState } from '../pdfPlayer/PdfOsd';
 import Book from './book';
 import EpubFinder, { FindState } from './finder';
 import EpubOsd from './EpubOsd';
-import { BookError, externalUrl, modelImages, modelLength, modelToText, offsetOfId } from './model';
+import Highlights from './highlights';
+import { BookError, externalUrl, locateRange, locateText, modelImages, modelLength, modelToText, offsetOfId, textFrom } from './model';
 import Zip, { canUnzip, LIMITS, ZipError } from './zip';
 import frameCode from 'frame-code';
 import frameStyles from './frame.css';
@@ -37,6 +43,8 @@ const FONT_STEP = 1.1;
 const PROGRESS_DELAY = 1000;
 const MAX_IMAGES = 48 * 1024 * 1024;
 const KEEP_CHAPTERS = 3;
+// text stored with a bookmark
+const QUOTE_LENGTH = 120;
 // closing the dialog goes back in the history, the next one must not be opened before that
 const HANDOVER_DELAY = 400;
 // the position is stored in steps this small, see currentTime()
@@ -93,7 +101,7 @@ export class EpubPlayer {
         this.priority = 1;
 
         for (const name of ['onDialogClosed', 'onWindowKeyDown', 'onMessage', 'next', 'previous', 'toggleMode', 'toggleTheme', 'increaseFontSize',
-            'decreaseFontSize', 'openContents', 'closeContents', 'closeLink', 'openSearch', 'closeSearch', 'openSpeedReader', 'closeSpeedReader', 'seek']) {
+            'decreaseFontSize', 'openContents', 'closeContents', 'closeLink', 'openSearch', 'closeSearch', 'openSpeedReader', 'closeSpeedReader', 'openBookmarks', 'closeBookmarks', 'toggleBookmark', 'seek']) {
             this[name] = this[name].bind(this);
         }
     }
@@ -158,6 +166,7 @@ export class EpubPlayer {
         const sizes = book.chapters.map(path => zip.entries.get(path).size || 1);
         this.total = sizes.reduce((sum, size) => sum + size, 0);
         this.sizes = sizes;
+        this.lengths = new Map();
         this.before = sizes.map((_, i) => sizes.slice(0, i).reduce((sum, size) => sum + size, 0));
 
         await ready;
@@ -165,6 +174,9 @@ export class EpubPlayer {
         this.setUpContents();
         this.setUpSearch();
         this.setUpSpeedReader();
+        const store = new NoteStore(getNotesAddress(api, item.Id));
+        this.setUpHighlights(store);
+        this.setUpBookmarks(store);
         this.send({ type: 'settings', settings: this.frameSettings() });
 
         await this.showFirst();
@@ -204,6 +216,7 @@ export class EpubPlayer {
             onOpenContents: this.openContents,
             onOpenSearch: this.openSearch,
             onOpenSpeedReader: this.openSpeedReader,
+            onToggleBookmark: this.toggleBookmark,
             onSeek: this.seek
         }, elem.querySelector('.pdfPlayerOsd'));
     }
@@ -246,8 +259,11 @@ export class EpubPlayer {
         this.search?.destroy();
         this.finder?.destroy();
         this.speedReader?.destroy();
+        this.bookmarks?.destroy();
+        this.highlights?.destroy();
+        this.noteEditor?.destroy();
         this.frame?.remove();
-        this.search = this.finder = this.speedReader = this.frame = this.book = this.visible = null;
+        this.search = this.finder = this.speedReader = this.bookmarks = this.highlights = this.noteEditor = this.frame = this.book = this.visible = null;
         this.cache?.clear();
     }
 
@@ -290,6 +306,7 @@ export class EpubPlayer {
     bindEvents() {
         this.mediaElement.addEventListener('close', this.onDialogClosed, { once: true });
         this.mediaElement.querySelector('.epubPlayerContentsClose').addEventListener('click', this.closeContents);
+        for (const tab of this.mediaElement.querySelectorAll('.readerTab')) tab.addEventListener('click', () => this.openPanel(tab.dataset.panel));
         this.mediaElement.querySelector('.epubPlayerLinkCancel').addEventListener('click', this.closeLink);
         // after the browser has followed the link
         this.mediaElement.querySelector('.epubPlayerLinkOpen').addEventListener('click', () => setTimeout(this.closeLink));
@@ -402,6 +419,9 @@ export class EpubPlayer {
     onPosition({ id, start, end, length, atEnd, page, pages }) {
         if (id !== this.request || ![start, end, length, page, pages].every(isCount) || start > length || end > length) return;
 
+        if (this.highlights && this.visible?.id !== id) this.highlights.update(this.chapter);
+        // the bar belongs to the page that was shown
+        if (this.visible?.id !== id || this.visible.start !== start) this.highlights?.hide();
         this.visible = { id, chapter: this.chapter, start, end, length, page, pages };
         const isLast = this.chapter === this.sizes.length - 1;
         let progress = this.getProgress(this.chapter, start, length);
@@ -411,6 +431,7 @@ export class EpubPlayer {
         if (!length && pages > 1 && progress < 1) progress = this.getProgress(this.chapter, page, pages);
         this.osdState.update({ progress });
         this.updateMarks();
+        this.bookmarks?.update();
         this.onChapterShown?.();
         this.onChapterShown = null;
 
@@ -477,6 +498,16 @@ export class EpubPlayer {
             case 'tap':
                 if (Number.isFinite(data.x) && Number.isFinite(data.y)) this.onTap(data.x, data.y);
                 break;
+            case 'selection':
+                if (this.isShown(data.id) && isCount(data.start) && isCount(data.end) && data.start <= data.end && data.end <= this.visible.length) {
+                    this.highlights.select(this.visible.chapter, data.start, data.end);
+                }
+                break;
+            case 'mark':
+                // a tap on areas the frame has not redrawn yet, their keys belong to an older list
+                if (data.list !== this.marksList) break;
+                if (this.isShown(data.id) && isCount(data.key) && this.places?.[data.key]) this.highlights.pick(this.places[data.key].entry);
+                break;
             case 'pinch':
                 if (Number.isFinite(data.scale) && Math.abs(data.scale - 1) > 0.05) this.changeFontSize(data.scale);
                 break;
@@ -522,15 +553,24 @@ export class EpubPlayer {
         this.focusStage();
     }
 
+    isShown(id) {
+        return this.loaded && id === this.request && this.visible?.id === id;
+    }
+
     onTap(x, y) {
         if (!this.loaded) return;
+        if (this.highlights.isOpen()) {
+            this.highlights.close();
+            return;
+        }
         const action = this.settings.mode === 'flip' ? getTapAction(x, y) : 0;
         if (action) this.turn(this.book.rtl ? -action : action);
         else this.osdRef?.current?.toggle();
     }
 
     onFrameKey({ key, code, keyCode, ctrlKey, metaKey, shiftKey }) {
-        if (typeof key !== 'string') return;
+        // a note is closed by keys pressed in it only, never by a message of the frame
+        if (typeof key !== 'string' || this.noteEditor?.isOpen()) return;
         this.onWindowKeyDown({
             key,
             code: String(code),
@@ -545,7 +585,7 @@ export class EpubPlayer {
     }
 
     isOverlayOpen() {
-        return this.isContentsOpen() || this.isLinkOpen() || !!this.speedReader?.isOpen();
+        return this.isContentsOpen() || this.isLinkOpen() || !!this.speedReader?.isOpen() || !!this.bookmarks?.isOpen() || !!this.noteEditor?.isOpen();
     }
 
     onWindowKeyDown(e) {
@@ -554,6 +594,14 @@ export class EpubPlayer {
             if (e.key === 'Escape') {
                 e.preventDefault();
                 this.stop();
+            }
+            return;
+        }
+        if (this.noteEditor?.isOpen()) {
+            // also ends the input of some languages
+            if (e.key === 'Escape' && !e.isComposing) {
+                e.preventDefault();
+                this.noteEditor.close();
             }
             return;
         }
@@ -583,8 +631,20 @@ export class EpubPlayer {
             }
             return;
         }
+        if (this.bookmarks?.isOpen()) {
+            if (key === 'Escape' || key === 'Backspace') {
+                e.preventDefault();
+                this.closeBookmarks();
+            }
+            return;
+        }
         if (this.speedReader?.isOpen()) {
             this.speedReader.onKey(e, key);
+            return;
+        }
+        if (key === 'Escape' && this.highlights.isOpen()) {
+            e.preventDefault();
+            this.highlights.close();
             return;
         }
         if (e.target?.classList?.contains('pdfPlayerSlider') && e.key !== 'Escape') return;
@@ -734,10 +794,14 @@ export class EpubPlayer {
 
     updateMarks() {
         if (!this.finder || this.visible?.id !== this.request) return;
-        const marks = this.finder.getMarks(this.visible.chapter);
+        const { chapter } = this.visible;
+        // the frame gets numbers only, a tap on a highlight comes back as its key
+        this.places = this.highlights.chapter === chapter ? this.highlights.places : [];
+        const marks = [...this.places.map(({ start, end }, key) => ({ start, end, key })), ...this.finder.getMarks(chapter)];
         if (!marks.length && !this.hasMarks) return;
         this.hasMarks = marks.length > 0;
-        this.send({ type: 'marks', id: this.request, marks });
+        this.marksList = (this.marksList || 0) + 1;
+        this.send({ type: 'marks', id: this.request, list: this.marksList, marks });
     }
 
     openSearch() {
@@ -821,6 +885,118 @@ export class EpubPlayer {
         const { visible } = this;
         if (visible?.chapter === chapter && offset >= visible.start && offset < visible.end) return;
         this.goTo(chapter, { offset });
+    }
+
+    // --- highlights
+
+    setUpHighlights(store) {
+        this.highlights = new Highlights(this.mediaElement.querySelector('.readerSelection'), store, {
+            readChapter: index => this.readChapter(index),
+            onMarks: () => this.updateMarks(),
+            onNote: target => this.noteEditor.open(target),
+            onOpen: () => this.osdRef?.current?.hide(),
+            onClose: () => {
+                this.send({ type: 'deselect' });
+                this.focusStage();
+            }
+        });
+        this.noteEditor = new NoteEditor(this.mediaElement.querySelector('.readerNote'), store, {
+            onClose: () => {
+                this.send({ type: 'deselect' });
+                if (this.bookmarks.isOpen()) this.bookmarks.focus();
+                else this.focusStage();
+            }
+        });
+        store.onChange = () => {
+            this.highlights?.update();
+            this.bookmarks?.render();
+            this.updateTicks(store.entries);
+        };
+    }
+
+    // --- bookmarks
+
+    setUpBookmarks(store) {
+        this.bookmarks = new Bookmarks(this.mediaElement.querySelector('.readerBookmarks'), store, {
+            getPosition: async () => {
+                const { chapter, start } = this.visible;
+                const quote = cutText(textFrom(await this.readChapter(chapter), start, QUOTE_LENGTH), QUOTE_LENGTH);
+                return { type: 'bookmark', chapter, offset: start, ...(quote && { quote }) };
+            },
+            getIsHere: () => {
+                const { visible } = this;
+                return ({ chapter, offset }) => visible?.chapter === chapter && (!visible.length || (offset >= visible.start && (offset < visible.end || visible.end === visible.length)));
+            },
+            getLabel: ({ chapter }) => this.getChapterTitle(chapter),
+            goTo: async entry => {
+                const { type, chapter, offset, quote } = entry;
+                if (!(chapter < this.book.chapters.length)) return false;
+                const { session } = this;
+                const model = await this.readChapter(chapter);
+                if (session !== this.session) return true;
+                const place = type === 'highlight' ? locateRange(model, entry)?.start ?? -1 : locateText(model, offset, quote || '');
+                if (place < 0) return false;
+                this.closeBookmarks();
+                this.goTo(chapter, { offset: place });
+                return true;
+            },
+            onNote: entry => this.noteEditor.open({ entry }),
+            onHere: hasBookmark => this.osdState.update({ hasBookmark }),
+            onClose: this.closeBookmarks,
+            onMessage: text => showToast(this.mediaElement, text)
+        });
+    }
+
+    /** Show on the slider where the bookmarks and highlights are. The place inside of a chapter needs the length of its text, only these chapters are read. */
+    async updateTicks(entries) {
+        const { session, sizes, lengths } = this;
+        const shown = entries.filter(({ chapter }) => chapter < sizes.length);
+        this.shownEntries = shown;
+        const show = () => {
+            const known = shown.filter(({ chapter }) => lengths.has(chapter));
+            const getPlaces = name => new Set(known.filter(({ type }) => type === name)
+                .map(({ chapter, offset }) => this.getProgress(chapter, Math.min(offset, lengths.get(chapter)), lengths.get(chapter))));
+            this.osdState.update({ bookmarks: [...getPlaces('bookmark')], highlights: [...getPlaces('highlight')] });
+        };
+        show();
+        for (const { chapter } of shown) {
+            if (lengths.has(chapter)) continue;
+            const model = await (this.cache.get(chapter) || this.book.readChapter(this.book.chapters[chapter])).catch(() => []);
+            if (session !== this.session || this.shownEntries !== shown) return;
+            lengths.set(chapter, modelLength(model));
+            show();
+        }
+    }
+
+    toggleBookmark() {
+        if (this.loaded && this.visible) this.bookmarks.toggleHere();
+    }
+
+    /** Change between the two lists, one of them stays open so that keys do not reach the book. */
+    async openPanel(name) {
+        if (name === 'bookmarks' && !this.bookmarks.isOpen()) {
+            this.openBookmarks();
+            this.mediaElement.querySelector('.epubPlayerContents').classList.add('hide');
+        } else if (name === 'contents' && !this.isContentsOpen()) {
+            await this.openContents();
+            this.bookmarks?.close();
+        }
+    }
+
+    getChapterTitle(chapter) {
+        const path = this.book.chapters[chapter];
+        return this.book.contents.find(entry => entry.path === path)?.title || translate('EpubReaderChapter', chapter + 1);
+    }
+
+    openBookmarks() {
+        if (!this.loaded || !this.visible) return;
+        this.osdRef?.current?.hide();
+        this.bookmarks.open();
+    }
+
+    closeBookmarks() {
+        this.bookmarks?.close();
+        this.focusStage();
     }
 
     canPlayMediaType(mediaType) {

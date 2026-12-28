@@ -1,7 +1,7 @@
 // Runs inside of the sandboxed frame that shows a chapter. The frame has an origin of its own: no access to the
 // session of Jellyfin, its storage or the network. It gets plain data and only reports positions, taps and keys.
 
-import PdfGestures from '../pdfPlayer/gestures';
+import PdfGestures, { getTapAction } from '../pdfPlayer/gestures';
 import { KEPT } from './model';
 
 const MAX_LINE = 38;
@@ -12,6 +12,7 @@ const MARK_MARGIN = 3000;
 const WHEEL_GESTURE_GAP = 250;
 const SCROLL_REPORT_DELAY = 200;
 const MOVE_REPORT_DELAY = 300;
+const SELECTION_REPORT_DELAY = 200;
 const HANDLED_KEYS = ['ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', ' ', 'Escape', '+', '-', '=', '0'];
 
 const root = document.documentElement;
@@ -28,6 +29,11 @@ let starts = [];
 let length = 0;
 let targets = new Map();
 let marks = [];
+// the text on the marker gets a dark color
+const canColorText = typeof Highlight === 'function' && !!CSS.highlights;
+document.documentElement.toggleAttribute('data-marker', canColorText);
+// number of the list the areas were drawn from, a tap on one returns it
+let marksList = 0;
 let visible = { start: 0, end: 0 };
 let page = 0;
 let pages = 1;
@@ -39,9 +45,12 @@ let request = 0;
 let scrollTimeout;
 let lastWheel = 0;
 let lastMove = 0;
+let selectionTimeout;
+let hasSelection = false;
+// text was selected when the finger or the mouse button went down
+let pressedWithSelection = false;
 
 const send = message => window.parent.postMessage(message, '*');
-const sendTap = (x, y) => send({ type: 'tap', x: x / root.clientWidth, y: y / root.clientHeight });
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
 function build(model, images) {
@@ -212,29 +221,34 @@ function layout() {
     pages = Math.max(1, Math.ceil(Math.round((content.scrollWidth + gap) / (column + gap)) / columns));
 }
 
-/** Colored areas behind the text, the text itself is not changed. Only for the visible part, finding the places is slow. */
+/** Colored areas behind the text, the elements of the text are not changed. Only for the visible part, finding the places is slow. */
 function drawMarks() {
     if (!marks.length && !marksLayer.firstChild) return;
     const margin = isScroll() ? MARK_MARGIN : 0;
     const origin = content.getBoundingClientRect();
     const range = document.createRange();
     const areas = [];
-    for (const { start, end, selected } of marks) {
+    const marked = [];
+    for (const { start, end, selected, key } of marks) {
         if (end <= visible.start - margin || start >= visible.end + margin) continue;
         const last = nodeAt(end - 1);
         for (let i = nodeAt(start); i <= last; i++) {
             range.setStart(nodes[i], clamp(start - starts[i], 0, nodes[i].length));
             range.setEnd(nodes[i], clamp(end - starts[i], 0, nodes[i].length));
+            if (key !== undefined) marked.push(range.cloneRange());
             for (const rect of range.getClientRects()) {
                 if (!rect.width) continue;
                 const area = document.createElement('div');
-                area.className = selected ? 'mark selected' : 'mark';
+                area.className = key === undefined ? 'mark' : 'mark highlight';
+                area.classList.toggle('selected', !!selected);
+                if (key !== undefined) area.dataset.key = key;
                 Object.assign(area.style, { left: `${rect.left - origin.left + content.offsetLeft}px`, top: `${rect.top - origin.top + content.offsetTop}px`, width: `${rect.width}px`, height: `${rect.height}px` });
                 areas.push(area);
             }
         }
     }
     marksLayer.replaceChildren(...areas);
+    if (canColorText) CSS.highlights.set('marker', new Highlight(...marked));
 }
 
 function update() {
@@ -274,8 +288,53 @@ async function open(message) {
     else if (position.offset) anchor = clamp(position.offset, 0, length);
 }
 
+/** Offset of a place in the document, which may be in a text or between elements. */
+function offsetOf(container, position) {
+    const range = document.createRange();
+    range.setStart(container, position);
+    let low = 0;
+    let high = nodes.length;
+    while (low < high) {
+        const middle = (low + high) >> 1;
+        // the end of the text is not before the place
+        if (range.comparePoint(nodes[middle], nodes[middle].length) >= 0) high = middle;
+        else low = middle + 1;
+    }
+    if (low === nodes.length) return length;
+    return starts[low] + (nodes[low] === container ? position : 0);
+}
+
+function reportSelection() {
+    if (!chapter) return;
+    const selection = window.getSelection();
+    const isEmpty = selection.isCollapsed || !selection.rangeCount || !nodes.length;
+    if (isEmpty && !hasSelection) return;
+    hasSelection = !isEmpty;
+    const range = isEmpty ? null : selection.getRangeAt(0);
+    const start = range ? offsetOf(range.startContainer, range.startOffset) : 0;
+    const end = range ? offsetOf(range.endContainer, range.endOffset) : 0;
+    send({ type: 'selection', id: chapter.id, start, end: Math.max(start, end) });
+}
+
+const deselect = () => window.getSelection().removeAllRanges();
+
+function onTap(x, y) {
+    // the tap only ends the selection
+    if (pressedWithSelection) {
+        deselect();
+        return;
+    }
+    // selected by the double click itself
+    if (!window.getSelection().isCollapsed) return;
+    const isHit = ({ left, right, top, bottom }) => x >= left && x <= right && y >= top && y <= bottom;
+    const mark = Array.from(marksLayer.querySelectorAll('.highlight')).reverse().find(area => isHit(area.getBoundingClientRect()));
+    if (mark && chapter) send({ type: 'mark', id: chapter.id, list: marksList, key: Number(mark.dataset.key) });
+    else send({ type: 'tap', x: x / root.clientWidth, y: y / root.clientHeight });
+}
+
 function turn(delta) {
     if (!chapter) return;
+    deselect();
     if (isScroll()) {
         const previous = view.scrollTop;
         view.scrollTop += delta * view.clientHeight * 0.9;
@@ -297,6 +356,7 @@ const actions = {
         update();
     },
     turn: message => turn(message.delta),
+    deselect,
     goto(message) {
         if (!chapter) return;
         const target = message.fragment ? targets.get(message.fragment) : null;
@@ -307,6 +367,7 @@ const actions = {
     },
     marks(message) {
         if (!chapter || message.id !== chapter.id) return;
+        marksList = message.list;
         marks = message.marks.slice(0, MAX_MARKS).filter(({ start, end }) => start >= 0 && end > start && end <= length);
         drawMarks();
     }
@@ -317,7 +378,12 @@ window.addEventListener('message', e => {
 });
 
 view.addEventListener('scroll', () => {
-    if (!isScroll() || !chapter) return;
+    if (!isScroll()) {
+        // selecting beyond the edge scrolls even though the overflow is hidden
+        view.scrollTo(0, 0);
+        return;
+    }
+    if (!chapter) return;
     clearTimeout(scrollTimeout);
     scrollTimeout = setTimeout(() => {
         if (chapter && isScroll()) anchor = report();
@@ -327,10 +393,26 @@ view.addEventListener('scroll', () => {
 before.addEventListener('click', () => send({ type: 'edge', id: chapter?.id, delta: -1 }));
 after.addEventListener('click', () => send({ type: 'edge', id: chapter?.id, delta: 1 }));
 
+document.addEventListener('selectionchange', () => {
+    clearTimeout(selectionTimeout);
+    selectionTimeout = setTimeout(reportSelection, SELECTION_REPORT_DELAY);
+});
+
+const onPress = () => {
+    pressedWithSelection = !window.getSelection().isCollapsed;
+};
+root.addEventListener('touchstart', onPress, { capture: true, passive: true });
+root.addEventListener('mousedown', e => {
+    // the second click of a double click keeps what the first one found
+    if (e.detail < 2) onPress();
+    // fast clicks turn pages, they do not select words
+    else if (!isScroll() && getTapAction(e.clientX / root.clientWidth, e.clientY / root.clientHeight)) e.preventDefault();
+}, { capture: true });
+
 // eslint-disable-next-line no-new
 new PdfGestures(root, {
-    onTap: sendTap,
-    onDoubleTap: sendTap,
+    onTap,
+    onDoubleTap: onTap,
     onSwipe: direction => {
         if (!isScroll()) turn((direction === 'left') === !chapter?.rtl ? 1 : -1);
     },

@@ -1,4 +1,5 @@
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
+import { getNotesAddress } from '../../shim/library-api';
 
 import { PluginType } from 'constants/pluginType';
 
@@ -8,6 +9,10 @@ import dialogHelper from '../../components/dialogHelper/dialogHelper';
 import { appRouter } from '../../components/router/appRouter';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { translate, translateHtml } from '../../lib/globalize';
+import Bookmarks from '../notes/bookmarks';
+import NoteEditor from '../notes/editor';
+import NoteStore, { cutText } from '../notes/store';
+import showToast from '../notes/toast';
 import showMessage from './message';
 import screenSaverManager from 'scripts/screensavermanager';
 import * as userSettings from '../../scripts/settings/userSettings';
@@ -15,10 +20,12 @@ import Events from '../../utils/events.ts';
 import { renderComponent } from '../../utils/reactUtils';
 import PdfDetailRenderer from './detailRenderer';
 import PdfGestures, { getTapAction } from './gestures';
+import PdfHighlights from './highlights';
 import PdfOsd, { PdfOsdState } from './PdfOsd';
 import PdfSearch from './search';
 import { limitSearch } from './searchText';
 import PdfSpeedReader, { DEFAULT_WPM, hasText, validWpm } from './speedReader';
+import { itemsToText } from './speedText';
 import PdfThumbnails from './thumbnails';
 
 import 'material-design-icons-iconfont';
@@ -39,6 +46,8 @@ const DEFAULT_SETTINGS = {
 
 // pdf.js renders one page ahead, these pages around the visible ones are rendered as well
 const PRELOAD_PAGES = 2;
+// text stored with a bookmark
+const QUOTE_LENGTH = 120;
 // rendered pages further away from the visible ones are released to bound memory use
 const KEEP_PAGES = PRELOAD_PAGES;
 // zoom limits relative to the fitted page
@@ -92,6 +101,7 @@ export class PdfPlayer {
         this.onPageRendered = this.onPageRendered.bind(this);
         this.onScaleChanging = this.onScaleChanging.bind(this);
         this.onUpdateViewArea = this.onUpdateViewArea.bind(this);
+        this.updateMarks = this.updateMarks.bind(this);
         this.onScroll = this.onScroll.bind(this);
         this.onResize = this.onResize.bind(this);
         this.onTap = this.onTap.bind(this);
@@ -112,6 +122,10 @@ export class PdfPlayer {
         this.onSearchToggle = this.onSearchToggle.bind(this);
         this.openSpeedReader = this.openSpeedReader.bind(this);
         this.closeSpeedReader = this.closeSpeedReader.bind(this);
+        this.openBookmarks = this.openBookmarks.bind(this);
+        this.closeBookmarks = this.closeBookmarks.bind(this);
+        this.toggleBookmark = this.toggleBookmark.bind(this);
+        this.onTabClick = this.onTabClick.bind(this);
         this.toggleFullscreen = this.toggleFullscreen.bind(this);
         this.next = this.next.bind(this);
         this.previous = this.previous.bind(this);
@@ -180,6 +194,12 @@ export class PdfPlayer {
         this.thumbnails = null;
         this.speedReader?.destroy();
         this.speedReader = null;
+        this.bookmarks?.destroy();
+        this.bookmarks = null;
+        this.highlights?.destroy();
+        this.highlights = null;
+        this.noteEditor?.destroy();
+        this.noteEditor = null;
         this.search?.destroy();
         this.search = null;
 
@@ -243,8 +263,17 @@ export class PdfPlayer {
             return;
         }
 
+        if (this.noteEditor?.isOpen()) {
+            // also ends the input of some languages
+            if (e.key === 'Escape' && !e.isComposing) {
+                e.preventDefault();
+                this.noteEditor.close();
+            }
+            return;
+        }
+
         // the search of the browser cannot see the pages that are not rendered
-        const overlay = this.thumbnails?.isOpen() || this.speedReader?.isOpen();
+        const overlay = this.isPanelOpen();
         if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f' && !overlay) {
             e.preventDefault();
             this.openSearch();
@@ -268,8 +297,23 @@ export class PdfPlayer {
             return;
         }
 
+        if (this.bookmarks?.isOpen()) {
+            const key = keyboardnavigation.getKeyName(e);
+            if (key === 'Escape' || key === 'Backspace') {
+                e.preventDefault();
+                this.closeBookmarks();
+            }
+            return;
+        }
+
         if (this.speedReader?.isOpen()) {
             this.speedReader.onKey(e, keyboardnavigation.getKeyName(e));
+            return;
+        }
+
+        if (e.key === 'Escape' && this.highlights?.isOpen()) {
+            e.preventDefault();
+            this.highlights.close();
             return;
         }
 
@@ -339,12 +383,14 @@ export class PdfPlayer {
     bindEvents() {
         this.mediaElement?.addEventListener('close', this.onDialogClosed, { once: true });
         this.mediaElement?.querySelector('.btnPdfThumbnailsClose').addEventListener('click', this.closeThumbnails);
+        this.mediaElement?.querySelectorAll('.readerTab').forEach(tab => tab.addEventListener('click', this.onTabClick));
         document.addEventListener('keydown', this.onWindowKeyDown);
     }
 
     unbindEvents() {
         this.mediaElement?.removeEventListener('close', this.onDialogClosed);
         this.mediaElement?.querySelector('.btnPdfThumbnailsClose').removeEventListener('click', this.closeThumbnails);
+        this.mediaElement?.querySelectorAll('.readerTab').forEach(tab => tab.removeEventListener('click', this.onTabClick));
         document.removeEventListener('keydown', this.onWindowKeyDown);
     }
 
@@ -393,6 +439,7 @@ export class PdfPlayer {
             onOpenThumbnails: this.openThumbnails,
             onOpenSearch: this.openSearch,
             onOpenSpeedReader: this.openSpeedReader,
+            onToggleBookmark: this.toggleBookmark,
             onSeek: this.goToPage
         }, elem.querySelector('.pdfPlayerOsd'));
 
@@ -461,6 +508,9 @@ export class PdfPlayer {
                     });
 
                     this.setUpSpeedReader(elem.querySelector('.pdfPlayerSpeed'), book);
+                    const store = new NoteStore(getNotesAddress(api, item.Id));
+                    this.setUpHighlights(elem, store, book);
+                    this.setUpBookmarks(elem.querySelector('.readerBookmarks'), store, book);
 
                     this.pdfViewer.setDocument(book);
                     this.linkService.setDocument(book);
@@ -528,6 +578,7 @@ export class PdfPlayer {
         this.eventBus.on('pagerendered', this.onPageRendered);
         this.eventBus.on('scalechanging', this.onScaleChanging);
         this.eventBus.on('updateviewarea', this.onUpdateViewArea);
+        this.eventBus.on('textlayerrendered', this.updateMarks);
 
         this.detailRenderer = new PdfDetailRenderer(this.pdfViewer, container, {
             annotationMode: AnnotationMode.ENABLE,
@@ -541,7 +592,10 @@ export class PdfPlayer {
             onPinchStart: this.onPinchStart,
             onPinchMove: this.onPinchMove,
             onPinchEnd: this.onPinchEnd,
-            onWheel: this.onWheel
+            onWheel: this.onWheel,
+            hasSelection: () => !!this.highlights?.hasSelection(),
+            onDeselect: () => this.highlights?.close(),
+            onSelectEnd: () => this.highlights?.offerSelection()
         });
 
         container.addEventListener('scroll', this.onScroll, { passive: true });
@@ -613,8 +667,12 @@ export class PdfPlayer {
 
     onPageChanging(e) {
         this.osdState.update({ page: e.pageNumber });
+        this.bookmarks?.update();
 
         if (!this.loaded) return;
+
+        // while scrolling the text stays where it is
+        if (this.settings.mode === 'flip') this.highlights?.dismiss();
 
         const progress = e.pageNumber - 1;
         if (progress === this.progress) return;
@@ -642,10 +700,16 @@ export class PdfPlayer {
         }
 
         this.detailRenderer?.clear();
+        this.updateMarks();
     }
 
     onUpdateViewArea() {
         this.releaseDistantPages();
+        this.updateMarks();
+    }
+
+    updateMarks() {
+        this.highlights?.update();
     }
 
     onScroll() {
@@ -791,6 +855,108 @@ export class PdfPlayer {
         this.container?.focus({ preventScroll: true });
     }
 
+    setUpHighlights(elem, store, book) {
+        this.highlights = new PdfHighlights(elem.querySelector('.readerSelection'), store, {
+            viewer: this.pdfViewer,
+            book,
+            isSelecting: () => !!this.gestures?.isSelecting(),
+            isBlocked: () => !!this.noteEditor?.isOpen() || this.isPanelOpen(),
+            onNote: target => {
+                this.highlights.clearSelection();
+                this.noteEditor.open(target);
+            },
+            onOpen: () => this.osdRef?.current?.hide(),
+            onClose: () => {
+                this.highlights.clearSelection();
+                this.container?.focus({ preventScroll: true });
+            }
+        });
+        this.noteEditor = new NoteEditor(elem.querySelector('.readerNote'), store, {
+            onClose: () => {
+                if (this.bookmarks?.isOpen()) this.bookmarks.focus();
+                else this.container?.focus({ preventScroll: true });
+            }
+        });
+        store.onChange = () => {
+            this.updateMarks();
+            this.bookmarks?.render();
+            this.updateTicks(store.entries);
+        };
+    }
+
+    isPanelOpen() {
+        return !!this.thumbnails?.isOpen() || !!this.speedReader?.isOpen() || !!this.bookmarks?.isOpen();
+    }
+
+    setUpBookmarks(elem, store, book) {
+        this.bookmarks = new Bookmarks(elem, store, {
+            getPosition: async () => {
+                const page = this.pdfViewer.currentPageNumber;
+                // only to recognize the page in the list, a scanned page has no text and a damaged one cannot be read
+                const text = await book.getPage(page).then(p => p.getTextContent()).then(({ items }) => itemsToText(items)).catch(() => '');
+                const quote = cutText(text.replace(/\s+/g, ' ').trim(), QUOTE_LENGTH);
+                return { type: 'bookmark', page, ...(quote && { quote }) };
+            },
+            getIsHere: () => {
+                const current = this.pdfViewer?.currentPageNumber;
+                // with two pages side by side the current page is the left one
+                const last = current && this.useSpread() ? Math.min(current + 1, this.visibleRange?.last || current) : current;
+                return ({ page }) => !!current && page >= current && page <= last;
+            },
+            getLabel: ({ page }) => translate('ReaderPage', page),
+            goTo: async entry => {
+                const { page } = entry;
+                if (!(page <= this.numPages)) return false;
+                if (entry.type === 'highlight' && !await this.highlights.contains(entry)) return false;
+                if (!this.bookmarks) return true;
+                this.closeBookmarks();
+                this.goToPage(page);
+                return true;
+            },
+            onNote: entry => this.noteEditor.open({ entry }),
+            onHere: hasBookmark => this.osdState.update({ hasBookmark }),
+            onClose: this.closeBookmarks,
+            onMessage: text => showToast(this.mediaElement, text)
+        });
+    }
+
+    /** Show on the slider where the bookmarks and highlights are. */
+    updateTicks(entries) {
+        const getPlaces = name => {
+            const pages = entries.filter(({ type, page }) => type === name && page <= this.numPages).map(({ page }) => page);
+            return [...new Set(pages)].map(page => (page - 1) / Math.max(this.numPages - 1, 1));
+        };
+        this.osdState.update({ bookmarks: getPlaces('bookmark'), highlights: getPlaces('highlight') });
+    }
+
+    toggleBookmark() {
+        if (this.loaded) this.bookmarks?.toggleHere();
+    }
+
+    /** Change between the two lists, one of them stays open so that keys do not reach the book. */
+    onTabClick(e) {
+        const { panel } = e.currentTarget.dataset;
+        if (panel === 'bookmarks' && !this.bookmarks?.isOpen()) {
+            this.openBookmarks();
+            this.thumbnails.close();
+        } else if (panel === 'contents' && !this.thumbnails?.isOpen()) {
+            this.openThumbnails();
+            this.bookmarks.close();
+        }
+    }
+
+    openBookmarks() {
+        if (!this.loaded || !this.bookmarks) return;
+
+        this.osdRef?.current?.hide();
+        this.bookmarks.open();
+    }
+
+    closeBookmarks() {
+        this.bookmarks?.close();
+        this.container?.focus({ preventScroll: true });
+    }
+
     goToPage(pageNumber) {
         if (!this.pdfViewer?.pdfDocument) return;
         this.pdfViewer.currentPageNumber = clamp(pageNumber, 1, this.numPages);
@@ -890,6 +1056,16 @@ export class PdfPlayer {
 
     onTap(x, y) {
         if (!this.loaded) return;
+
+        if (this.highlights?.isOpen()) {
+            this.highlights.close();
+            return;
+        }
+        const entry = this.highlights?.findAt(x, y);
+        if (entry) {
+            this.highlights.pick(entry);
+            return;
+        }
 
         if (this.settings.mode === 'flip') {
             const rect = this.container.getBoundingClientRect();

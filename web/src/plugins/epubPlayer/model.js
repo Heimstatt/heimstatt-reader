@@ -182,6 +182,113 @@ export function offsetOfId(model, id) {
     return model.some(visit) ? offset : -1;
 }
 
+/** Readable text from an offset on, one space between blocks. */
+export function textFrom(model, start, max, end = Infinity) {
+    let text = '';
+    let offset = 0;
+    const add = part => {
+        text += text.endsWith(' ') ? part.trimStart() : part;
+    };
+    const visit = node => {
+        if (text.length > max || offset >= end) return;
+        if (typeof node === 'string') {
+            const from = Math.max(start - offset, 0);
+            const to = Math.min(node.length, end - offset);
+            for (let i = from; i < to && text.length <= max; i += max) add(node.slice(i, Math.min(i + max, to)).replace(/\s+/g, ' '));
+            offset += node.length;
+            return;
+        }
+        if (BLOCKS.has(node[0]) && text) add(' ');
+        node[2].forEach(visit);
+    };
+    model.forEach(visit);
+    return text.replace(/\s+/g, ' ').trim();
+}
+
+const compactTexts = new WeakMap();
+
+/** Text of a chapter without white space, and for each of its characters the offset it comes from. */
+function compactText(model) {
+    const known = compactTexts.get(model);
+    if (known) return known;
+    const parts = [];
+    const offsets = [];
+    let at = 0;
+    const visit = node => {
+        if (typeof node !== 'string') {
+            node[2].forEach(visit);
+            return;
+        }
+        for (let i = 0; i < node.length; i++) {
+            if (/\s/.test(node[i])) continue;
+            parts.push(node[i]);
+            offsets.push(at + i);
+        }
+        at += node.length;
+    };
+    model.forEach(visit);
+    const result = { text: parts.join(''), offsets };
+    compactTexts.set(model, result);
+    return result;
+}
+
+/** Index of the first offset that is not before the given one. */
+function indexOfOffset(offsets, offset) {
+    let low = 0;
+    let high = offsets.length;
+    while (low < high) {
+        const middle = (low + high) >> 1;
+        if (offsets[middle] >= offset) high = middle;
+        else low = middle + 1;
+    }
+    return low;
+}
+
+/** The range without white space at its ends, or null if there is nothing else. */
+export function trimRange(model, start, end) {
+    const { offsets } = compactText(model);
+    const first = indexOfOffset(offsets, start);
+    const last = indexOfOffset(offsets, end) - 1;
+    return last < first ? null : { start: offsets[first], end: offsets[last] + 1 };
+}
+
+/** Index of the wanted text closest to the offset, or -1. */
+function findCompact({ text, offsets }, offset, wanted) {
+    const expected = indexOfOffset(offsets, offset);
+    if (text.startsWith(wanted, expected)) return expected;
+    let best = -1;
+    for (let i = text.indexOf(wanted); i >= 0; i = text.indexOf(wanted, i + 1)) {
+        if (best >= 0 && Math.abs(offsets[i] - offset) >= Math.abs(offsets[best] - offset)) break;
+        best = i;
+    }
+    return best;
+}
+
+/**
+ * Find a text again that was at this offset. Another edition of the book, or another version of this reader, may have
+ * moved it: the closest place with the same text is used. White space is not compared.
+ * @returns {number} the offset, or -1 if the chapter does not contain the text
+ */
+export function locateText(model, offset, text) {
+    const wanted = text.replace(/\s+/g, '');
+    if (!wanted) return offset <= modelLength(model) ? offset : -1;
+    const compact = compactText(model);
+    const index = findCompact(compact, offset, wanted);
+    return index < 0 ? -1 : compact.offsets[index];
+}
+
+/** Find a highlight again, see locateText. Its quote may be only the beginning of a long one. */
+export function locateRange(model, { offset, end, quote }) {
+    const wanted = (quote || '').replace(/\s+/g, '');
+    const compact = compactText(model);
+    const index = wanted ? findCompact(compact, offset, wanted) : -1;
+    if (index < 0) return null;
+    const start = compact.offsets[index];
+    const quoteEnd = compact.offsets[index + wanted.length - 1] + 1;
+    // moved text keeps its length, never less than the quote
+    return { start, end: Math.max(quoteEnd, Math.min(start + end - offset, modelLength(model))) };
+}
+
 export function modelImages(model, found = new Set()) {
     for (const node of model) {
         if (typeof node === 'string') continue;

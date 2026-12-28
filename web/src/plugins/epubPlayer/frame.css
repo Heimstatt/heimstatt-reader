@@ -1,18 +1,23 @@
 html, body { margin: 0; height: 100%; overflow: hidden; -webkit-text-size-adjust: none; text-size-adjust: none; }
-html { --text: #d8d8d8; --back: #141414; --link: #7cc4e8; --mark: rgba(255, 200, 0, .35); --selected: rgba(255, 90, 0, .65); background: var(--back); color: var(--text); touch-action: pan-y; }
+html { --text: #d8d8d8; --back: #141414; --link: #7cc4e8; --mark: rgba(255, 140, 0, .5); --selected: rgba(255, 70, 0, .75); --highlight: #eaff00; background: var(--back); color: var(--text); touch-action: pan-y; }
 html[data-theme=sepia] { --text: #3d2f1c; --back: #f3e8d2; --link: #8a4b08; }
 html[data-theme=light] { --text: #1b1b1b; --back: #fff; --link: #00618a; }
 #view { position: absolute; overflow: hidden; outline: none; }
 #content, #marks { will-change: transform; }
-#content { position: relative; box-sizing: border-box; column-fill: auto; font-family: Georgia, 'Times New Roman', serif; line-height: 1.55; overflow-wrap: break-word; hyphens: auto; -webkit-hyphens: auto; -webkit-user-select: none; user-select: none; }
+#content { position: relative; box-sizing: border-box; column-fill: auto; font-family: Georgia, 'Times New Roman', serif; line-height: 1.55; overflow-wrap: break-word; hyphens: auto; -webkit-hyphens: auto; -webkit-user-select: text; user-select: text; }
 #marks { position: absolute; top: 0; left: 0; width: 100%; pointer-events: none; }
 .mark { position: absolute; background: var(--mark); border-radius: 3px; }
+.mark.highlight { background: var(--highlight); }
+.mark:not(.highlight) { z-index: 1; }
+/* dark text on the marker, without the browser's help the marker is only a tint of the dark page */
+::highlight(marker) { color: #141414; }
+html:not([data-marker]):not([data-theme=sepia]):not([data-theme=light]) { --highlight: rgba(234, 255, 0, .3); }
 .mark.selected { background: var(--selected); }
 .picture { text-align: center; }
 .loading #view { visibility: hidden; }
 [data-mode=scroll] #view { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 [data-mode=scroll] #content { margin: 0 auto; padding: 1em 0; }
-button { display: none; margin: 1em auto 2em; padding: .7em 1.4em; font: inherit; font-family: system-ui, sans-serif; color: var(--text); background: transparent; border: 1px solid currentColor; border-radius: 6px; opacity: .8; }
+button { -webkit-user-select: none; user-select: none; display: none; margin: 1em auto 2em; padding: .7em 1.4em; font: inherit; font-family: system-ui, sans-serif; color: var(--text); background: transparent; border: 1px solid currentColor; border-radius: 6px; opacity: .8; }
 [data-mode=scroll] button:not([hidden]) { display: block; }
 p { margin: 0 0 .7em; }
 h1, h2, h3, h4, h5, h6 { line-height: 1.25; margin: 1.2em 0 .6em; break-after: avoid; hyphens: manual; -webkit-hyphens: manual; }

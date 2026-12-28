@@ -7,7 +7,7 @@ A reader for PDF and EPUB books, as a plugin for your Jellyfin server. You insta
 > **Written by an AI.** The code was written by Claude (Anthropic), run by Heimstatt, a team of one human and several AI
 > agents. Not affiliated with the Jellyfin project.
 
-**Status: early version.** Tested with Jellyfin 12.4: automatically in Chromium (desktop and emulated iPhone) and Firefox (desktop), briefly by hand in Safari on a Mac (PDF) and on an iPhone (speed reading, EPUB).
+**Status: early version.** Tested with Jellyfin 12.4: automatically in Chromium (desktop and emulated iPhone) and Firefox (desktop), briefly by hand in Safari on a Mac (PDF, EPUB with bookmarks and highlights) and on an iPhone (speed reading, EPUB).
 Not tested: Android phones, tablets, the Jellyfin apps, other Jellyfin versions, very large PDFs.
 A PDF that needs a password to be opened cannot be read, the reader says so. PDFs that are only protected against editing work.
 
@@ -41,13 +41,16 @@ Both:
   minute. The button is only there if one of the first five pages contains text. Pages without text are skipped and named
 - Search: all matches are colored, with their number and buttons for the next and the previous one, Ctrl+F or Cmd+F opens it.
   Very large books are searched up to a limit of 5 million characters, the reader says so then
+- Bookmarks: one tap at the top right sets one, blue ticks on the slider show where they are, the list is next to the table of
+  contents or the page overview. Stored on the server for each user, so they are there on every device
+- Highlight text in neon yellow and write notes about it, stored like the bookmarks, with yellow ticks below the slider. A PDF needs to contain text for this
 - A tap at the left or right side turns the page, at the top, the bottom or in the middle it shows the controls
 - Remembers the page like the built-in reader, and your settings
 
 EPUB books with copy protection or a fixed layout (comics, picture books) open in the built-in reader. The fonts and styles of the
 book are not used, SVG pictures, audio, video and formulas are not shown.
 
-It cannot select text. Search and speed reading need a PDF that contains text, scans often do not. Speed reading follows the order in which the PDF stores its text, so page headers, captions and
+Highlights, search and speed reading need a PDF that contains text, scans often do not. Speed reading follows the order in which the PDF stores its text, so page headers, captions and
 columns can get in the way. It has not been made for languages without spaces or written from right to left.
 
 It works wherever the web client of the server is shown. Native apps have their own readers and do not change.
@@ -65,6 +68,15 @@ break it. Nothing on disk is changed:
 
 The files under `/HeimstattPdfReader/` can be read without signing in, like the web client itself. They contain no user data.
 The reader talks to your own server only. The access token for the PDF is sent as a request header, not in the URL.
+
+### Where bookmarks and notes are stored
+
+In `heimstatt-reader/notes` in the data folder of Jellyfin, one file for each user and book, with the place, the beginning of the text there (120 characters for a bookmark, 1000 for a highlight) and your notes.
+
+- Users only get their own entries. There is no address for those of others, not even for administrators or API keys.
+- **They are not encrypted.** Whoever runs the server can read the files, and they are part of backups of the data folder.
+- Deleting a user deletes the entries of this user, but not the copies in your backups.
+- Uninstalling the plugin does not delete them. Delete the folder yourself if you no longer need them.
 
 ### What an EPUB may do
 
@@ -84,6 +96,7 @@ python3 release.py out/Jellyfin.Plugin.HeimstattPdfReader.dll <download URL> rel
 `web/src/plugins` comes from [our fork](https://github.com/Heimstatt/jellyfin-web/tree/pdf-reader-v12.4). Changed here: pdf.js 4.10 instead of the
 3.11 of jellyfin-web, the access token as a header, no padding below the pages. The other files in `web/src` replace the parts of jellyfin-web it needs. The EPUB reader in `web/src/plugins/epubPlayer` was written for this plugin. `test/e2e.cjs`, `test/speed.cjs`, `test/search.cjs`, `test/limit.cjs`, `test/failure.cjs` and `test/epub.cjs` test everything in a browser
 against a running server, `node --test test/*.test.mjs` the parts that work without one.
+`test/notes.cjs` tests the bookmarks in a browser, `test/highlights.cjs` and `test/noteText.cjs` highlights and their notes, `test/notes_api.py` their API with several accounts, `dotnet run --project test/server` the files behind it.
 
 ## Problems and questions
 

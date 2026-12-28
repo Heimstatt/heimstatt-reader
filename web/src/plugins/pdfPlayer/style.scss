@@ -70,7 +70,7 @@
             contain: content;
         }
 
-        // invisible text above the canvas, only the matches of a search are colored
+        // invisible text above the canvas, only selected text and the matches of a search are colored
         .textLayer {
             position: absolute;
             inset: 0;
@@ -82,35 +82,84 @@
             forced-color-adjust: none;
             transform-origin: 0 0;
             pointer-events: none;
-            user-select: none;
+            -webkit-user-select: text;
+            user-select: text;
             outline: none;
 
             span,
             br {
                 position: absolute;
+                z-index: 1;
                 color: transparent;
                 white-space: pre;
                 transform-origin: 0% 0%;
             }
 
+            // text can be selected, everything beside it pans the page
+            span {
+                pointer-events: auto;
+                cursor: text;
+            }
+
             span.markedContent {
                 top: 0;
                 height: 0;
+                z-index: auto;
+            }
+
+            ::selection {
+                background: rgba(0, 120, 200, 0.35);
+            }
+
+            br::selection {
+                background: transparent;
+            }
+
+            // pdf.js puts it behind the last selected text, a selection would jump to the end of the page beside the lines
+            .endOfContent {
+                position: absolute;
+                inset: 100% 0 0;
+                z-index: 0;
+                -webkit-user-select: none;
+                user-select: none;
+            }
+
+            &.selecting {
+                pointer-events: auto;
+
+                .endOfContent {
+                    top: 0;
+                }
             }
 
             .highlight {
                 margin: -1px;
                 padding: 1px;
                 border-radius: 3px;
-                background-color: rgba(255, 200, 0, 0.4);
+                background-color: rgba(255, 140, 0, 0.5);
 
                 &.appended {
                     position: initial;
                 }
 
                 &.selected {
-                    background-color: rgba(255, 90, 0, 0.55);
+                    background-color: rgba(255, 70, 0, 0.65);
                 }
+            }
+        }
+
+        .page .readerMarks {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            overflow: hidden;
+            pointer-events: none;
+            // dark text stays dark
+            mix-blend-mode: multiply;
+
+            div {
+                position: absolute;
+                background: #eaff00;
             }
         }
 
@@ -216,11 +265,96 @@
         color: #ff9a8f;
     }
 
-    .pdfPlayerSlider {
+    .readerSlider {
+        position: relative;
+        display: flex;
         flex-grow: 1;
+        align-items: center;
         min-width: 0;
         margin: 0 0.5em;
+    }
+
+    .pdfPlayerSlider {
+        width: 100%;
+        min-width: 0;
+        margin: 0;
         accent-color: #00a4dc;
+    }
+
+    // the middle of the round handle does not reach the ends of the slider, neither do the ticks
+    .readerTicks {
+        position: absolute;
+        inset: auto 8px 50%;
+        height: 14px;
+        pointer-events: none;
+    }
+
+    .readerTick {
+        position: absolute;
+        top: 0;
+        width: 3px;
+        height: 8px;
+        margin-inline-start: -1.5px;
+        background: #00a4dc;
+        border-radius: 1px;
+
+        // below the slider, a bookmark at the same place stays visible
+        &.highlight {
+            top: 20px;
+            background: #eaff00;
+        }
+    }
+
+    .readerBookmarkSet .material-icons {
+        color: #00a4dc;
+    }
+
+    .readerToast {
+        position: absolute;
+        top: calc(max(5vh, 3em) + 1em + env(safe-area-inset-top));
+        left: 50%;
+        z-index: 1003;
+        box-sizing: border-box;
+        width: max-content;
+        max-width: calc(100% - 2em);
+        padding: 0.7em 1.2em;
+        color: #fff;
+        background: #141414;
+        border: 1px solid #555;
+        border-radius: 0.3em;
+        transform: translateX(-50%);
+        pointer-events: none;
+
+        &:empty {
+            display: none;
+        }
+    }
+
+    .readerTabs {
+        display: flex;
+        flex-grow: 1;
+        gap: 1.2em;
+        min-width: 0;
+    }
+
+    .readerTab {
+        min-width: 0;
+        padding: 0.5em 0;
+        overflow: hidden;
+        font: inherit;
+        font-size: 1.1em;
+        color: #aaa;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        background: none;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+
+        &[aria-current] {
+            color: #fff;
+            border-color: #00a4dc;
+        }
     }
 
     .pdfPlayerPageLabel {
@@ -326,6 +460,229 @@
         a {
             background: #00638a;
         }
+    }
+
+    .readerSelection {
+        position: absolute;
+        inset-inline: 1em;
+        bottom: calc(5em + env(safe-area-inset-bottom));
+        z-index: 1002;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.5em;
+        // the text beside the button can still be selected
+        pointer-events: none;
+
+        &.hide {
+            display: none;
+        }
+    }
+
+    .readerSelectionButtons {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.5em;
+    }
+
+    .readerSelectionText {
+        max-width: 32em;
+        max-height: 25vh;
+        padding: 0.7em 1em;
+        overflow: auto;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+        color: #fff;
+        background: #202020;
+        border-radius: 0.3em;
+        box-shadow: 0 0.1em 0.6em rgba(0, 0, 0, 0.5);
+        pointer-events: auto;
+    }
+
+    .readerSelectionNote,
+    .readerSelectionAction {
+        padding: 0.8em 1.4em;
+        font: inherit;
+        color: #fff;
+        background: #00638a;
+        border: 0;
+        border-radius: 0.3em;
+        box-shadow: 0 0.1em 0.6em rgba(0, 0, 0, 0.5);
+        cursor: pointer;
+        pointer-events: auto;
+
+        &:disabled {
+            opacity: 0.5;
+        }
+    }
+
+    .readerSelectionStatus:not(:empty) {
+        padding: 0.5em 1em;
+        color: #fff;
+        background: #202020;
+        border-radius: 0.3em;
+    }
+
+    .readerNote {
+        position: absolute;
+        inset: 0;
+        z-index: 1004;
+        display: flex;
+        // the keyboard of a phone covers the lower half
+        align-items: flex-start;
+        justify-content: center;
+        padding: calc(1em + env(safe-area-inset-top)) 1em 1em;
+        overflow: auto;
+        color: #fff;
+        background: rgba(0, 0, 0, 0.7);
+
+        &.hide {
+            display: none;
+        }
+    }
+
+    .readerNoteBox {
+        box-sizing: border-box;
+        width: 100%;
+        max-width: 36em;
+        padding: 1.2em;
+        background: #202020;
+        border-radius: 0.4em;
+    }
+
+    .readerNoteQuote,
+    .readerNoteOther {
+        max-height: 5.5em;
+        padding-inline-start: 0.8em;
+        overflow: auto;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+        color: #ccc;
+        border-inline-start: 3px solid #eaff00;
+    }
+
+    .readerNoteOther {
+        max-height: 8em;
+        margin-bottom: 1em;
+        border-color: #7cc4e8;
+    }
+
+    .readerNoteInput {
+        box-sizing: border-box;
+        display: block;
+        width: 100%;
+        margin: 1em 0;
+        padding: 0.6em;
+        font: inherit;
+        // iOS zooms into smaller fields
+        font-size: max(16px, 1em);
+        color: #fff;
+        background: #101010;
+        border: 1px solid #555;
+        border-radius: 0.3em;
+        resize: vertical;
+    }
+
+    .readerNoteStatus:not(:empty) {
+        margin-bottom: 1em;
+    }
+
+    .epubPlayerLinkButtons .readerNoteSave {
+        background: #00638a;
+
+        &:disabled {
+            opacity: 0.5;
+        }
+    }
+
+    // eight buttons on the smallest phones
+    @media (max-width: 350px) {
+        .bookOsdTitle {
+            display: none;
+        }
+
+        .bookOsdRow button {
+            padding-inline: 0.3em;
+        }
+    }
+
+    .readerBookmarksBar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5em 1em;
+        padding: 0.3em calc(1em + env(safe-area-inset-right)) 0.8em calc(1em + env(safe-area-inset-left));
+    }
+
+    .readerBookmarksToggle {
+        padding: 0.7em 1.2em;
+        font: inherit;
+        color: #fff;
+        background: #00638a;
+        border: 0;
+        border-radius: 0.3em;
+        cursor: pointer;
+
+        &:disabled {
+            opacity: 0.5;
+        }
+    }
+
+    .readerBookmarksList.epubPlayerContentsList {
+        padding: 0 calc(1em + env(safe-area-inset-right)) env(safe-area-inset-bottom) calc(1em + env(safe-area-inset-left));
+    }
+
+    .readerBookmark {
+        display: flex;
+        align-items: center;
+        border-bottom: 1px solid #333;
+
+        &.current .readerBookmarkOpen {
+            color: #00a4dc;
+        }
+    }
+
+    .readerBookmarkOpen {
+        flex-grow: 1;
+        min-width: 0;
+        padding: 0.7em 0;
+        font: inherit;
+        text-align: start;
+        color: inherit;
+        background: none;
+        border: 0;
+        cursor: pointer;
+    }
+
+    .readerBookmarkQuote {
+        margin-top: 0.2em;
+        overflow: hidden;
+        font-size: 0.9em;
+        color: #aaa;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .readerBookmark.highlight .readerBookmarkQuote {
+        padding-inline-start: 0.6em;
+        border-inline-start: 3px solid #eaff00;
+    }
+
+    .readerBookmarkNote {
+        display: -webkit-box;
+        margin-top: 0.3em;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+        white-space: pre-line;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
+    }
+
+    .readerBookmarkEdit,
+    .readerBookmarkRemove,
+    .readerBookmarksClose {
+        color: inherit;
     }
 
     .epubPlayerContentsClose {

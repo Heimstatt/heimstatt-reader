@@ -27,6 +27,9 @@ function isInteractive(target) {
     return !!target?.closest?.('a, button, input, select, textarea');
 }
 
+/** Text that can be selected, there is none in a scanned page. */
+const isText = target => !!target?.closest?.('.textLayer span:not(.markedContent)');
+
 // share of the width at both sides where a tap turns the page
 const TAP_SIDE = 0.3;
 // share of the height at the top and the bottom where a tap shows the controls, also at the sides
@@ -43,11 +46,13 @@ export class PdfGestures {
     /**
      * @param {HTMLElement} element The scrolling container.
      * @param {Object} handlers Callbacks: onTap(x, y), onDoubleTap(x, y), onSwipe(direction, start),
-     * onPinchStart(x, y), onPinchMove(scale, x, y), onPinchEnd(scale, x, y) and onWheel(event).
+     * onPinchStart(x, y), onPinchMove(scale, x, y), onPinchEnd(scale, x, y), onWheel(event).
+     * Only where the page itself has text to select: hasSelection(): text is selected, onDeselect() for a tap that only ends the selection and onSelectEnd() when the mouse button is released.
      */
     constructor(element, handlers) {
         this.element = element;
-        this.handlers = handlers;
+        // the frame of the EPUB reader looks after its selection itself
+        this.handlers = { hasSelection: () => false, onDeselect: () => {}, onSelectEnd: () => {}, ...handlers };
         this.touch = null;
         this.pinch = null;
         this.drag = null;
@@ -123,6 +128,7 @@ export class PdfGestures {
                 time: Date.now(),
                 moved: false,
                 interactive: isInteractive(e.target),
+                hadSelection: this.handlers.hasSelection(),
                 scrollLeft: element.scrollLeft,
                 maxScrollLeft: element.scrollWidth - element.clientWidth
             };
@@ -175,7 +181,11 @@ export class PdfGestures {
         if (!start.moved && duration < TAP_MAX_DURATION) {
             // no emulated mouse events and no native double tap zoom
             e.preventDefault();
-            this.onTapGesture(touch.clientX, touch.clientY);
+            if (start.hadSelection) this.handlers.onDeselect();
+            else this.onTapGesture(touch.clientX, touch.clientY);
+        } else if (this.handlers.hasSelection()) {
+            // the finger selected text or moved its end, this is no swipe
+            return;
         } else if (Math.abs(dx) > SWIPE_MIN_DISTANCE && Math.abs(dx) > 2 * Math.abs(dy) && duration < SWIPE_MAX_DURATION) {
             this.handlers.onSwipe(dx < 0 ? 'left' : 'right', start);
         }
@@ -208,13 +218,19 @@ export class PdfGestures {
     onMouseDown(e) {
         if (e.button !== 0 || isInteractive(e.target) || this.isEmulatedMouseEvent()) return;
 
+        // a double click on a page zooms, it does not select a word
+        if (e.detail > 1 && isText(e.target)) e.preventDefault();
+
         this.drag = {
             x: e.clientX,
             y: e.clientY,
             scrollLeft: this.element.scrollLeft,
             scrollTop: this.element.scrollTop,
-            moved: false
+            moved: false,
+            selecting: isText(e.target) && e.detail < 2
         };
+        // the browser ends the selection before the click
+        this.hadSelection = this.handlers.hasSelection();
         this.suppressClick = false;
 
         window.addEventListener('mousemove', this.onMouseMove);
@@ -229,8 +245,10 @@ export class PdfGestures {
         const dy = e.clientY - drag.y;
         if (!drag.moved && Math.hypot(dx, dy) < DRAG_MIN_MOVE) return;
 
-        // drag to pan a zoomed page
         drag.moved = true;
+        if (drag.selecting) return;
+
+        // drag to pan a zoomed page
         this.element.classList.add('pdfPlayerDragging');
         this.element.scrollLeft = drag.scrollLeft - dx;
         this.element.scrollTop = drag.scrollTop - dy;
@@ -243,6 +261,11 @@ export class PdfGestures {
 
         this.suppressClick = !!this.drag?.moved;
         this.drag = null;
+        this.handlers?.onSelectEnd();
+    }
+
+    isSelecting() {
+        return !!this.drag?.selecting;
     }
 
     onClick(e) {
@@ -252,7 +275,8 @@ export class PdfGestures {
         }
         if (isInteractive(e.target) || this.isEmulatedMouseEvent()) return;
 
-        this.onTapGesture(e.clientX, e.clientY);
+        if (this.hadSelection) this.handlers.onDeselect();
+        else this.onTapGesture(e.clientX, e.clientY);
     }
 
     onWheel(e) {

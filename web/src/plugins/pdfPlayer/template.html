@@ -4,6 +4,8 @@
 
 <div class="pdfPlayerOsd"></div>
 
+<div class="readerToast" role="status"></div>
+
 <div class="pdfPlayerSearch hide" role="search">
     <input type="search" class="pdfPlayerSearchInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="${PdfReaderSearch}" aria-label="${PdfReaderSearch}">
     <span class="pdfPlayerSearchResult" role="status"></span>
@@ -20,12 +22,54 @@
 
 <div class="pdfPlayerThumbnails hide">
     <div class="pdfPlayerThumbnailsHeader">
-        <div class="pdfPlayerThumbnailsTitle">${PdfReaderPageOverview}</div>
+        <div class="readerTabs">
+            <button type="button" class="readerTab" data-panel="contents" aria-current="true">${ReaderPages}</button>
+            <button type="button" class="readerTab" data-panel="bookmarks">${ReaderBookmarksAndNotes}</button>
+        </div>
         <button is="paper-icon-button-light" class="autoSize btnPdfThumbnailsClose" tabindex="-1" title="${ButtonClose}">
             <span class="material-icons close" aria-hidden="true"></span>
         </button>
     </div>
     <div class="pdfPlayerThumbnailGrid"></div>
+</div>
+
+<div class="readerBookmarks epubPlayerContents hide">
+    <div class="pdfPlayerThumbnailsHeader">
+        <div class="readerTabs">
+            <button type="button" class="readerTab" data-panel="contents">${ReaderPages}</button>
+            <button type="button" class="readerTab" data-panel="bookmarks" aria-current="true">${ReaderBookmarksAndNotes}</button>
+        </div>
+        <button is="paper-icon-button-light" type="button" class="autoSize readerBookmarksClose" title="${ButtonClose}">
+            <span class="material-icons close" aria-hidden="true"></span>
+        </button>
+    </div>
+    <div class="readerBookmarksBar">
+        <button type="button" class="readerBookmarksToggle"></button>
+        <span class="readerBookmarksStatus" role="status"></span>
+    </div>
+    <div class="readerBookmarksList epubPlayerContentsList"></div>
+</div>
+
+<div class="readerSelection hide" role="toolbar">
+    <div class="readerSelectionText hide" dir="auto"></div>
+    <div class="readerSelectionButtons">
+        <button type="button" class="readerSelectionAction"></button>
+        <button type="button" class="readerSelectionNote"></button>
+    </div>
+    <span class="readerSelectionStatus" role="status"></span>
+</div>
+
+<div class="readerNote hide" role="dialog" aria-modal="true" aria-label="${ReaderNote}">
+    <div class="readerNoteBox">
+        <div class="readerNoteQuote" dir="auto"></div>
+        <textarea class="readerNoteInput" rows="6" dir="auto" placeholder="${ReaderNote}" aria-label="${ReaderNote}"></textarea>
+        <div class="readerNoteStatus" role="status"></div>
+        <div class="readerNoteOther hide" dir="auto"></div>
+        <div class="epubPlayerLinkButtons">
+            <button type="button" class="readerNoteCancel">${ButtonCancel}</button>
+            <button type="button" class="readerNoteSave">${ReaderNoteSave}</button>
+        </div>
+    </div>
 </div>
 
 <div class="pdfPlayerSpeed hide" tabindex="-1">
