@@ -2,11 +2,19 @@
   {
     "guid": "ab41d719-820b-4e75-89ee-a262e5c37682",
     "name": "Heimstatt Reader",
-    "description": "A reader for PDF and EPUB books in the Jellyfin web client: zoom and font size, page by page or continuous scrolling, search, speed reading. Written by an AI (Claude), see the README.",
+    "description": "A reader for PDF and EPUB books in the Jellyfin web client: zoom and font size, page by page or continuous scrolling, search, speed reading, bookmarks, highlights and notes. Written by an AI (Claude), see the README.",
     "overview": "A better reader for PDF and EPUB books in the web client",
     "owner": "Heimstatt",
     "category": "Books",
     "versions": [
+      {
+        "version": "0.6.0.0",
+        "changelog": "Bookmarks with one tap, highlighted text and notes for PDF and EPUB, stored on the server for each user. The slider shows where they are.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/Heimstatt/heimstatt-reader/releases/download/v0.6.0/heimstatt-reader_0.6.0.0.zip",
+        "checksum": "fcd7e57d9249120ff81077d7b4461411",
+        "timestamp": "2026-12-28T11:28:17Z"
+      },
       {
         "version": "0.5.1.0",
         "changelog": "If a book cannot be opened, the reader says so and keeps your reading position. Escape closes a reader that is still loading.",
