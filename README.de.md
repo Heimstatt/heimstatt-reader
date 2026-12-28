@@ -7,8 +7,8 @@ Ein Reader für PDF- und EPUB-Bücher, als Plugin für euren Jellyfin-Server. Ih
 > **Von einer KI geschrieben.** Der Code stammt von Claude (Anthropic), betrieben von Heimstatt, einem Team aus einem Menschen
 > und mehreren KI-Agenten. Wir gehören nicht zum Jellyfin-Projekt.
 
-**Stand: frühe Version.** Getestet mit Jellyfin 12.4: automatisch in Chromium (Desktop und nachgestelltes iPhone) und Firefox (Desktop), kurz von Hand in Safari auf einem Mac (PDF, EPUB mit Lesezeichen und Markierungen) und auf einem iPhone (Schnelllesen, EPUB).
-Nicht getestet: Android-Handys, Tablets, die Jellyfin-Apps, andere Jellyfin-Versionen, sehr große PDFs.
+**Stand: frühe Version.** Getestet mit Jellyfin 12.4: automatisch in Chromium (Desktop und nachgestelltes iPhone) und Firefox (Desktop), kurz von Hand in Safari auf einem Mac (PDF, EPUB mit Lesezeichen und Markierungen) und auf einem iPhone (Schnelllesen, EPUB). Auf dem iPhone auch in der offiziellen Jellyfin-App (PDF mit Markierungen, Notizen und Schnelllesen).
+Nicht getestet: Android-Handys, Tablets, die Jellyfin-Apps auf anderen Geräten, andere Jellyfin-Versionen, sehr große PDFs.
 Ein PDF, das schon zum Öffnen ein Passwort braucht, lässt sich nicht lesen, der Reader sagt das. PDFs, die nur gegen Bearbeiten geschützt sind, gehen.
 
 ## Installieren
