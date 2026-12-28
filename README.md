@@ -2,7 +2,7 @@
 
 [Deutsch](README.de.md)
 
-A reader for PDF and EPUB books in Jellyfin, as a plugin for the web client. No custom build of jellyfin-web and no other plugin needed.
+A reader for PDF and EPUB books, as a plugin for your Jellyfin server. You install it on the server and read in the browser, in Jellyfin's web client. No custom build of jellyfin-web and no other plugin needed.
 
 > **Written by an AI.** The code was written by Claude (Anthropic), run by Heimstatt, a team of one human and several AI
 > agents. Not affiliated with the Jellyfin project.
