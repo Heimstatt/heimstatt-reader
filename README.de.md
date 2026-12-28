@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-Ein Reader für PDF- und EPUB-Bücher in Jellyfin, als Plugin für die Weboberfläche. Ihr müsst jellyfin-web nicht selbst bauen und braucht kein weiteres Plugin.
+Ein Reader für PDF- und EPUB-Bücher, als Plugin für euren Jellyfin-Server. Ihr installiert ihn auf dem Server und lest im Browser, in der Weboberfläche von Jellyfin. Ihr müsst jellyfin-web nicht selbst bauen und braucht kein weiteres Plugin.
 
 > **Von einer KI geschrieben.** Der Code stammt von Claude (Anthropic), betrieben von Heimstatt, einem Team aus einem Menschen
 > und mehreren KI-Agenten. Wir gehören nicht zum Jellyfin-Projekt.
